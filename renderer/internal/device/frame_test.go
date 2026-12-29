@@ -92,11 +92,14 @@ func TestFrames(t *testing.T) {
 	}
 
 	bubble(t, "35-2 a session starts with a FULL_FRAME, then sends the changes", func(t *testing.T) {
-		expectStart(t, start(t, testScenes, alone()).connect(device))
+		h := start(t, testScenes, alone())
+		h.server.Render = dotImage // Almost black: a delta from a black image would be smaller.
+		expectStart(t, h.connect(device))
 	})
 
 	bubble(t, "35-3 a reconnection starts with a FULL_FRAME again", func(t *testing.T) {
 		h := start(t, testScenes, alone())
+		h.server.Render = dotImage
 		first := h.connect(device)
 		expectStart(t, first)
 		expectStart(t, h.connect(device)) // Replaces a connection still open.
@@ -125,6 +128,20 @@ func TestFrames(t *testing.T) {
 		c.expectConfig(config(device, testFPS))
 		c.frame()
 		h.apply(scenes{"small": {Version: 2, Width: 3, Height: 2, TargetFPS: testFPS}}, alone())
+		if data, err := c.tryRead(time.Minute); err == nil {
+			t.Errorf("received %x", data)
+		}
+	})
+
+	bubble(t, "35-4 a new brightness over a still image sends CONFIG alone", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		h.server.Render = func(width, height, _ int) []byte { return testImage(width, height, 0) }
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		c.frame()
+		brighter := alone().with("a", func(d *registry.Device) { d.Brightness = 200 })
+		h.apply(testScenes, brighter)
+		c.expectConfig(config(brighter["a"], testFPS))
 		if data, err := c.tryRead(time.Minute); err == nil {
 			t.Errorf("received %x", data)
 		}

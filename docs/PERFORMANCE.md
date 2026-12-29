@@ -127,7 +127,9 @@ Rien de ce qui précède ne remplace une mesure. Ce qu'il faut relever, et comme
 
 **Latence de bout en bout** : différence entre la séquence émise par le renderer et le `last_applied_sequence`
 remonté — modulo 2³², le compteur bouclant — multipliée par la période de frame de ce device. C'est la mesure la plus utile du système, et elle ne coûte rien —
-elle tombe du protocole existant.
+elle tombe du protocole existant. Elle ne vaut que pour une scène dont chaque image diffère de la précédente : une image
+identique n'est ni envoyée ni numérotée, et deux séquences consécutives peuvent alors être séparées de bien plus d'une
+période.
 
 ### Côté renderer
 
