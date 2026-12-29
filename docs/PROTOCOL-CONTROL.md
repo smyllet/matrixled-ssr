@@ -336,16 +336,14 @@ token : un client au token faux reçoit `0x04`, et n'apprend rien de l'état du 
 Deux contacts pouvant être séparés de 50 s sur un lien sain, un bail de moins d'une minute dure **une minute** : il
 expirerait sinon en boucle, plateforme joignable.
 
-**L'horodatage survit au redémarrage**, avec le registre. Il est écrit à chaque registre appliqué, toutes les 5 minutes et
-à l'arrêt, jamais à chaque contact. Après un arrêt brutal, le contact relu peut donc être plus ancien que le
-vrai, de 5 minutes au plus : le bail en est raccourci d'autant, jamais allongé.
+**L'horodatage survit au redémarrage**, avec le registre, et un redémarrage n'allonge jamais un bail. Un contact enregistré
+moins souvent qu'il n'a lieu ne fait que le raccourcir.
 
-**L'horloge système ne compte qu'au redémarrage**, pour mesurer le temps passé arrêté. En fonctionnement, la durée est
-mesurée par une horloge monotone, que le réglage de l'heure n'affecte pas. Le fichier porte aussi la date de sa
-propre écriture : si l'horloge a reculé en deçà, l'âge du contact repart de ce qu'il était à cette écriture. Un recul ne
-fait donc perdre que le temps passé arrêté, et au plus 5 minutes de fonctionnement après un arrêt brutal ; le temps passé
-à servir reste compté d'un redémarrage à l'autre. Une horloge avancée à tort peut faire expirer un bail trop tôt, jusqu'au prochain contact. Le
-temps pendant lequel la machine est en veille n'est pas compté sous Linux.
+**En fonctionnement, la durée se mesure sur une horloge monotone**, que le réglage de l'heure n'affecte pas. L'horloge
+système ne sert qu'à compter le temps passé arrêté. Si elle a reculé, le bail reprend où il en était au dernier
+enregistrement : seul le temps écoulé depuis est perdu.
+
+Les raisons de ces règles sont dans l'[ADR-0027](adr/0027-contact-et-etat-local-du-renderer.md).
 
 Une révocation vraiment immédiate imposerait de déléguer la validation à Adonis, alternative écartée parce
 qu'elle éteindrait toutes les dalles en cas de panne de la plateforme.

@@ -101,8 +101,8 @@ Un renderer conforme doit :
   relancer le renderer remet le bail à zéro, et la borne ne borne plus rien
   ([ADR-0008](adr/0008-renderer-autonome.md)). [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#le-contact-et-le-bail) définit
   ce qui compte comme contact, et le comportement face à une horloge qui recule ;
-- ne servir un état enregistré qu'à la plateforme et au renderer pour lesquels il l'a été : changer l'un ou l'autre
-  repart sans état.
+- n'utiliser un état enregistré qu'avec la plateforme et le renderer pour lesquels il l'a été. Renouveler le token du
+  renderer compte comme un changement : son préfixe change, et il repart sans état.
 
 ## Fonctionnement hors ligne
 
