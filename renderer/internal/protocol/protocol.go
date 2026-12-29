@@ -30,6 +30,7 @@ const (
 	CodeAuthTimeout        = 0x05
 	CodeUnsupportedVersion = 0x06
 	CodeReplaced           = 0x08
+	CodeRevoked            = 0x09
 )
 
 // Reject is the reason why a message was not decoded. The values are shared by

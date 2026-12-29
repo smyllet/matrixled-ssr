@@ -1,12 +1,10 @@
-// Package device serves the device protocol over WebSocket, for the single
-// device this renderer knows.
+// Package device serves the device protocol over WebSocket, to the devices of the
+// registry.
 package device
 
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +16,9 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/smyllet/matrixled-ssr/renderer/internal/credential"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
+	"github.com/smyllet/matrixled-ssr/renderer/internal/registry"
 )
 
 const (
@@ -34,41 +34,38 @@ const (
 	// The longest DEVICE_HELLO takes 266 bytes. The rest leaves room for the
 	// text of an ERROR.
 	maxMessageSize = 1024
+
+	statusIntervalS = 10
 )
 
-// Options describes the device and what it displays.
+// Options are the collaborators of the server.
 type Options struct {
-	// TokenHash is the SHA-256 of the device token. The scrypt hashes of
-	// ADR-0012 protect a replicated registry; this one never leaves the memory
-	// of the process that was given the token.
-	TokenHash [sha256.Size]byte
-	Config    protocol.Config
-	// Render returns a new RGB888 image of the configured geometry.
-	Render      func(frame int) []byte
+	// Verify tells whether a secret matches the hash of a device. An error means
+	// that it could not tell.
+	Verify func(ctx context.Context, secret, hash string) (bool, error)
+	// Render returns a new RGB888 image.
+	Render      func(width, height, frame int) []byte
 	AuthTimeout time.Duration
 	Log         *slog.Logger
 }
 
-// Server is the HTTP handler devices connect to. Run drives it.
+// Server is the HTTP handler devices connect to. It refuses them until Apply gave
+// it a registry, and Close ends it.
 type Server struct {
 	Options
 
 	// ctx ends the connections. It lives in the struct because an upgraded
 	// connection outlives what net/http tracks, its shutdown included.
-	ctx      context.Context
-	cancel   context.CancelFunc
-	handlers sync.WaitGroup
+	ctx    context.Context
+	cancel context.CancelFunc
+	// running counts the connections and the render loops.
+	running sync.WaitGroup
 
-	mu      sync.Mutex
-	closed  bool
-	current *session // the only active connection, or nil
-}
-
-// session is an authenticated connection, as seen by the render loop.
-type session struct {
-	// frames holds at most one pending image.
-	frames   chan []byte
-	replaced chan struct{}
+	mu       sync.Mutex
+	closed   bool
+	registry *registry.Registry // nil until the first one is received
+	sessions map[string]*session
+	groups   map[registry.Scene]*group
 }
 
 // message is what the reading goroutine hands over.
@@ -83,55 +80,29 @@ type refusal protocol.Error
 
 func (r refusal) Error() string { return fmt.Sprintf("error 0x%02X: %s", r.Code, r.Message) }
 
-var errShutdown = errors.New("renderer shutting down")
+var (
+	errShutdown = errors.New("renderer shutting down")
+	errStale    = errors.New("the credential changed while it was verified")
+)
 
 func NewServer(options Options) *Server {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Server{Options: options, ctx: ctx, cancel: cancel}
-}
-
-// Run evaluates the scene at the configured rate until ctx is done, then closes
-// the connections and waits for them.
-func (s *Server) Run(ctx context.Context) {
-	defer s.shutdown()
-
-	period := time.Second / time.Duration(s.Config.TargetFPS)
-	start := time.Now()
-	ticker := time.NewTicker(period)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			// The frame number comes from the clock, not from a count of ticks:
-			// a late loop skips frames instead of slowing the scene down.
-			s.publish(s.Render(int(time.Since(start) / period)))
-		}
+	return &Server{
+		Options:  options,
+		ctx:      ctx,
+		cancel:   cancel,
+		sessions: make(map[string]*session),
+		groups:   make(map[registry.Scene]*group),
 	}
 }
 
-func (s *Server) shutdown() {
+// Close ends the connections and the render loops, and waits for them.
+func (s *Server) Close() {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
 	s.cancel()
-	s.handlers.Wait()
-}
-
-// publish never blocks: a pending image is replaced by the newer one. Only the
-// render loop calls it, hence the room left after the first select.
-func (s *Server) publish(pixels []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current == nil {
-		return
-	}
-	select {
-	case <-s.current.frames:
-	default:
-	}
-	s.current.frames <- pixels
+	s.running.Wait()
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -141,9 +112,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, errShutdown.Error(), http.StatusServiceUnavailable)
 		return
 	}
-	s.handlers.Add(1)
+	if s.registry == nil {
+		// Nothing is known of the devices yet. An ERROR 0x04 would make them give
+		// up, this makes them try again.
+		s.mu.Unlock()
+		http.Error(w, "no registry received from the platform yet", http.StatusServiceUnavailable)
+		return
+	}
+	s.running.Add(1)
 	s.mu.Unlock()
-	defer s.handlers.Done()
+	defer s.running.Done()
 
 	log := s.Log.With("remote", r.RemoteAddr)
 	upgrade := &upgradeWriter{ResponseWriter: w}
@@ -172,82 +150,112 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // serve runs a connection until it has to be closed, and returns why.
 func (s *Server) serve(conn *websocket.Conn, messages <-chan message, log *slog.Logger) error {
-	hello, err := s.authenticate(messages)
+	hello, current, err := s.authenticate(messages, log)
 	if err != nil {
 		return err
 	}
+	defer s.unregister(current)
 	log.Info("device connected",
+		"device", current.id,
 		"firmware", fmt.Sprintf("%d.%d", hello.FirmwareVersion>>8, hello.FirmwareVersion&0xFF),
 		"simulated", hello.Simulated())
-
-	current := s.register()
-	defer s.unregister(current)
-
-	if err := s.write(conn, s.Config.Encode()); err != nil {
-		return err
-	}
 
 	var sequence uint32
 	for {
 		select {
 		case <-s.ctx.Done():
 			return errShutdown
-		case <-current.replaced:
-			return refusal{protocol.CodeReplaced, "replaced by a newer connection"}
 		case m := <-messages:
 			if err := handleMessage(m, log); err != nil {
 				return err
 			}
-		case pixels := <-current.frames:
-			frame := protocol.FullFrame{
-				Sequence: sequence,
-				Width:    s.Config.Width,
-				Height:   s.Config.Height,
-				Pixels:   pixels,
+		case <-current.wake:
+			next := s.take(current)
+			if next.end != nil {
+				return next.end
 			}
-			if err := s.write(conn, frame.Encode()); err != nil {
-				return err
+			// CONFIG goes first: it applies to the frames that follow.
+			if next.config != nil {
+				if err := s.write(conn, next.config.Encode()); err != nil {
+					return err
+				}
 			}
-			sequence++
+			if next.pixels != nil {
+				frame := protocol.FullFrame{
+					Sequence: sequence,
+					Width:    hello.Width,
+					Height:   hello.Height,
+					Pixels:   next.pixels,
+				}
+				if err := s.write(conn, frame.Encode()); err != nil {
+					return err
+				}
+				sequence++
+			}
 		}
 	}
 }
 
-// authenticate waits for a valid DEVICE_HELLO. The token is checked before the
-// geometry, so that an unknown client learns nothing about the device.
-func (s *Server) authenticate(messages <-chan message) (protocol.DeviceHello, error) {
-	timeout := time.NewTimer(s.AuthTimeout)
-	defer timeout.Stop()
+// authenticate waits for a valid DEVICE_HELLO, and registers the session it
+// opens. The token is checked before the geometry, so that an unknown client
+// learns nothing about the device.
+func (s *Server) authenticate(messages <-chan message, log *slog.Logger) (protocol.DeviceHello, *session, error) {
+	ctx, cancel := context.WithTimeout(s.ctx, s.AuthTimeout)
+	defer cancel()
 
+	var hello protocol.DeviceHello
 	var m message
 	select {
-	case <-s.ctx.Done():
-		return protocol.DeviceHello{}, errShutdown
-	case <-timeout.C:
-		return protocol.DeviceHello{}, refusal{protocol.CodeAuthTimeout, "no DEVICE_HELLO in time"}
+	case <-ctx.Done():
+		return hello, nil, s.authExpired("no DEVICE_HELLO in time")
 	case m = <-messages:
 	}
 
 	if err := m.check(); err != nil {
-		return protocol.DeviceHello{}, err
+		return hello, nil, err
 	}
 	hello, err := protocol.DecodeDeviceHello(m.data)
 	if errors.Is(err, protocol.UnsupportedVersion) {
-		return hello, refusal{protocol.CodeUnsupportedVersion, fmt.Sprintf("only protocol version %d is supported", protocol.Version)}
+		return hello, nil, refusal{protocol.CodeUnsupportedVersion, fmt.Sprintf("only protocol version %d is supported", protocol.Version)}
 	}
 	if err != nil {
-		return hello, refusal{protocol.CodeMalformed, "invalid DEVICE_HELLO: " + err.Error()}
+		return hello, nil, refusal{protocol.CodeMalformed, "invalid DEVICE_HELLO: " + err.Error()}
 	}
 
-	hash := sha256.Sum256([]byte(hello.Token))
-	if subtle.ConstantTimeCompare(hash[:], s.TokenHash[:]) != 1 {
-		return hello, refusal{protocol.CodeAuthRefused, "authentication refused"}
+	refused := refusal{protocol.CodeAuthRefused, "authentication refused"}
+	token, ok := credential.Parse(hello.Token, credential.ScopeDevice)
+	if !ok {
+		return hello, nil, refused
 	}
-	if hello.Width != s.Config.Width || hello.Height != s.Config.Height {
-		return hello, refusal{protocol.CodeGeometryMismatch, fmt.Sprintf("declared %dx%d, expected %dx%d",
-			hello.Width, hello.Height, s.Config.Width, s.Config.Height)}
+	for {
+		device, ok := s.deviceByPrefix(token.Prefix)
+		if !ok {
+			return hello, nil, refused
+		}
+		valid, err := s.Verify(ctx, token.Secret, device.TokenHash)
+		if ctx.Err() != nil {
+			return hello, nil, s.authExpired("authentication took too long")
+		}
+		if err != nil {
+			log.Error("credential of a device can not be verified", "device", device.ID, "error", err)
+		}
+		if err != nil || !valid {
+			return hello, nil, refused
+		}
+		// The registry may have changed meanwhile: what was verified has to be what
+		// it still holds.
+		current, err := s.register(device, hello)
+		if !errors.Is(err, errStale) {
+			return hello, current, err
+		}
 	}
-	return hello, nil
+}
+
+func (s *Server) authExpired(reason string) error {
+	if s.ctx.Err() != nil {
+		return errShutdown
+	}
+	return refusal{protocol.CodeAuthTimeout, reason}
 }
 
 // handleMessage deals with what an authenticated device sends.
@@ -282,26 +290,6 @@ func (m message) check() error {
 		return refusal{protocol.CodeMalformed, "message too long"}
 	}
 	return nil
-}
-
-// register makes a new session the active one, and evicts the previous one.
-func (s *Server) register() *session {
-	next := &session{frames: make(chan []byte, 1), replaced: make(chan struct{})}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current != nil {
-		close(s.current.replaced)
-	}
-	s.current = next
-	return next
-}
-
-func (s *Server) unregister(old *session) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current == old {
-		s.current = nil
-	}
 }
 
 // write does not depend on s.ctx: cancelling a write cuts the connection, before
