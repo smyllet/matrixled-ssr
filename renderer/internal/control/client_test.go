@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,6 +71,7 @@ type harness struct {
 	client  *Client
 	logs    *logs
 	applied chan *registry.Registry
+	contact atomic.Int32
 	dials   chan time.Time
 	result  chan error
 	stop    context.CancelFunc
@@ -111,6 +113,7 @@ func startHandler(t *testing.T, handler http.HandlerFunc) *harness {
 		Token:     testToken,
 		Hello:     testHello,
 		Apply:     func(r *registry.Registry) { h.applied <- r },
+		Contact:   func() { h.contact.Add(1) },
 		Log:       slog.New(slog.NewTextHandler(h.logs, nil)),
 		Transport: server.Client().Transport,
 	}
@@ -172,7 +175,7 @@ func TestSync(t *testing.T) {
 		{"89-2 no identifier", `{"v":1,"type":"sync.full","payload":{"scenes":[],"devices":[]}}`, "required"},
 		{"89-2 not JSON", "hello", "not an envelope"},
 		{"89-6 a missing scene", `{"v":1,"type":"sync.full","id":"a","payload":{"scenes":[],"devices":[{"device_id":"d",` +
-			`"token_prefix":"p","token_hash":"h","width":1,"height":1,"brightness":1,"scene_id":"gone"}]}}`, "registry rejected"},
+			`"token_prefix":"p","token_hash":"h","width":1,"height":1,"brightness":1,"offline_grace":null,"scene_id":"gone"}]}}`, "registry rejected"},
 	} {
 		t.Run(test.name+" is ignored and logged, the connection stays open", func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -210,6 +213,52 @@ func TestSync(t *testing.T) {
 			if len(h.applied) != 1 {
 				t.Errorf("not applied: %.500s", h.logs)
 			}
+		})
+	})
+}
+
+func TestContact(t *testing.T) {
+	full := example(t, "sync_full.json")
+	invalid := []byte(strings.Replace(string(full), `"brightness": 255`, `"brightness": 256`, 1))
+	for _, test := range []struct {
+		name     string
+		messages [][]byte
+		want     int32
+	}{
+		{"32-5 each answered ping is a contact once the registry is applied", [][]byte{full}, 10},
+		{"32-5 a connection without a registry is not", nil, 0},
+		{"32-5 nor is one whose last registry was rejected", [][]byte{full, invalid}, 0},
+		{"32-5 a valid registry makes up for a rejected one", [][]byte{invalid, full}, 10},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				h := start(t, func(conn *websocket.Conn, _ []byte) {
+					for _, message := range test.messages {
+						send(t, conn, message)
+					}
+					hold(conn)
+				})
+				time.Sleep(10*pingInterval + time.Second)
+				synctest.Wait()
+				if got := h.contact.Load(); got != test.want {
+					t.Errorf("%d contacts, want %d", got, test.want)
+				}
+			})
+		})
+	}
+
+	t.Run("32-5 a link that no longer answers is not a contact", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			h := start(t, func(conn *websocket.Conn, _ []byte) {
+				send(t, conn, full)
+				time.Sleep(5 * time.Minute) // Without a read, no ping is answered.
+			})
+			time.Sleep(4 * time.Minute)
+			if got := h.contact.Load(); got != 0 {
+				t.Errorf("%d contacts", got)
+			}
+			h.stop()
+			time.Sleep(10 * time.Minute)
 		})
 	})
 }

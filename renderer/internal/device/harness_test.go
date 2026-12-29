@@ -66,6 +66,10 @@ func newRegistry(t *testing.T, scenes scenes, devices devices) *registry.Registr
 		if d.MaxFPS != 0 {
 			fields["max_fps"] = d.MaxFPS
 		}
+		fields["offline_grace"] = nil
+		if d.OfflineGrace != 0 {
+			fields["offline_grace"] = d.OfflineGrace / time.Second
+		}
 		if d.SceneID != "" {
 			fields["scene_id"] = d.SceneID
 		}
@@ -217,6 +221,7 @@ type client struct {
 	conn          *websocket.Conn
 	width, height uint16
 	sequence      uint32
+	pending       chan message // of a read left in the background
 }
 
 func (h *harness) dial() *client {

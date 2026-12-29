@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -37,11 +38,12 @@ func TestDecodeSharedExample(t *testing.T) {
 	}
 	first, ok := r.DeviceByPrefix("0123456789ab")
 	if !ok || first.ID != firstID || first.Width != 128 || first.Height != 64 ||
-		first.Brightness != 128 || first.MaxFPS != 20 || first.SceneID != sceneID {
+		first.Brightness != 128 || first.MaxFPS != 20 || first.SceneID != sceneID ||
+		first.OfflineGrace != 7*24*time.Hour {
 		t.Errorf("first device = %+v", first)
 	}
 	second, ok := r.Device(secondID)
-	if !ok || second.MaxFPS != 0 || second.SceneID != "" || second.Brightness != 255 {
+	if !ok || second.MaxFPS != 0 || second.SceneID != "" || second.Brightness != 255 || second.OfflineGrace != 0 {
 		t.Errorf("second device = %+v", second)
 	}
 	if _, ok := r.DeviceByPrefix("unknown"); ok {
@@ -72,6 +74,9 @@ func TestDecodeRejects(t *testing.T) {
 		{"no brightness", `"brightness": 255`, `"brightness": null`},
 		{"a zero cadence", `"target_fps": 30`, `"target_fps": 0`},
 		{"a zero cap", `"max_fps": 20`, `"max_fps": 0`},
+		{"32-6 a missing offline_grace, which is not null", `"offline_grace": null,`, ""},
+		{"a zero offline_grace", `"offline_grace": 604800`, `"offline_grace": 0`},
+		{"an offline_grace too large", `"offline_grace": 604800`, `"offline_grace": 99999999999`},
 		{"a wrong type", `"width": 128`, `"width": "128"`},
 		{"no list of devices", `"devices"`, `"other"`},
 	} {

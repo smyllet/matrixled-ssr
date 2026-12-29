@@ -49,8 +49,8 @@ type Options struct {
 	Log         *slog.Logger
 }
 
-// Server is the HTTP handler devices connect to. It refuses them until Apply gave
-// it a registry, and Close ends it.
+// Server is the HTTP handler devices connect to. It refuses them until Apply or
+// Restore gave it a registry, and Close ends it.
 type Server struct {
 	Options
 
@@ -58,12 +58,13 @@ type Server struct {
 	// connection outlives what net/http tracks, its shutdown included.
 	ctx    context.Context
 	cancel context.CancelFunc
-	// running counts the connections and the render loops.
+	// running counts the connections, the render loops and the lease check.
 	running sync.WaitGroup
 
 	mu       sync.Mutex
 	closed   bool
 	registry *registry.Registry // nil until the first one is received
+	contact  time.Time          // when the platform last confirmed the registry
 	sessions map[string]*session
 	groups   map[registry.Scene]*group
 }
@@ -87,13 +88,15 @@ var (
 
 func NewServer(options Options) *Server {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Server{
+	s := &Server{
 		Options:  options,
 		ctx:      ctx,
 		cancel:   cancel,
 		sessions: make(map[string]*session),
 		groups:   make(map[registry.Scene]*group),
 	}
+	s.running.Go(s.watchLeases)
+	return s
 }
 
 // Close ends the connections and the render loops, and waits for them.

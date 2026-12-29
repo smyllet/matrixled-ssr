@@ -2,6 +2,8 @@ package main
 
 import (
 	"net"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -76,6 +78,32 @@ func TestLoadConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStateFile(t *testing.T) {
+	t.Run("the variable names it", func(t *testing.T) {
+		c, err := loadConfig(environment(map[string]string{stateFileEnv: "/data/state.json"}))
+		if err != nil || c.stateFile != "/data/state.json" {
+			t.Errorf("file = %q, %v", c.stateFile, err)
+		}
+	})
+	t.Run("by default, it goes with the configuration of the user", func(t *testing.T) {
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			t.Skip(err)
+		}
+		c, err := loadConfig(environment(nil))
+		if want := filepath.Join(dir, "matrixled-renderer", "state.json"); err != nil || c.stateFile != want {
+			t.Errorf("file = %q, %v, want %q", c.stateFile, err, want)
+		}
+	})
+	t.Run("without a home directory, the variable is required", func(t *testing.T) {
+		t.Setenv("HOME", "")
+		t.Setenv("XDG_CONFIG_HOME", "")
+		if _, err := loadConfig(environment(nil)); err == nil || !strings.Contains(err.Error(), stateFileEnv) {
+			t.Errorf("error = %v", err)
+		}
+	})
 }
 
 func TestListeningEndpoint(t *testing.T) {

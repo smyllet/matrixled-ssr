@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -62,7 +63,11 @@ type Client struct {
 	// Apply receives each valid registry, in order. It must not block: nothing is
 	// read meanwhile, the pings of the platform included.
 	Apply func(*registry.Registry)
-	Log   *slog.Logger
+	// Contact is called when the platform answers a ping, provided that the last
+	// registry it sent on this connection was applied. Otherwise the answer says
+	// nothing of the registry in use, which may hold a revoked device.
+	Contact func()
+	Log     *slog.Logger
 	// Transport is optional.
 	Transport http.RoundTripper
 }
@@ -115,6 +120,7 @@ func (c *Client) connect(ctx context.Context, synced func()) error {
 	// Cancelling a read cuts the connection. This context does not follow ctx, so
 	// that the platform is told when the renderer stops.
 	connCtx, cut := context.WithCancelCause(context.WithoutCancel(ctx))
+	var upToDate atomic.Bool // the last registry received was applied
 	helpers := make(chan struct{}, 2)
 	defer func() {
 		cut(nil)
@@ -123,7 +129,11 @@ func (c *Client) connect(ctx context.Context, synced func()) error {
 	}()
 	go func() {
 		defer func() { helpers <- struct{}{} }()
-		watchLink(connCtx, conn, cut)
+		watchLink(connCtx, conn, cut, func() {
+			if upToDate.Load() {
+				c.Contact()
+			}
+		})
 	}()
 	go func() {
 		defer func() { helpers <- struct{}{} }()
@@ -156,7 +166,7 @@ func (c *Client) connect(ctx context.Context, synced func()) error {
 			c.Log.Warn("message from the platform ignored", "reason", "not a text message")
 			continue
 		}
-		if c.receive(data) {
+		if c.receive(data, &upToDate) {
 			synced()
 		}
 	}
@@ -181,7 +191,7 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 
 // receive applies a message, and tells whether it was a valid registry. Whatever
 // is wrong with a message leaves both the registry and the connection in place.
-func (c *Client) receive(data []byte) bool {
+func (c *Client) receive(data []byte, upToDate *atomic.Bool) bool {
 	message, err := decodeEnvelope(data)
 	if err != nil {
 		c.Log.Warn("message from the platform ignored", "reason", err)
@@ -193,6 +203,7 @@ func (c *Client) receive(data []byte) bool {
 		return false
 	}
 	received, err := registry.Decode(message.Payload)
+	upToDate.Store(err == nil)
 	if err != nil {
 		log.Error("registry rejected, the current one is kept", "reason", err)
 		return false
@@ -202,8 +213,8 @@ func (c *Client) receive(data []byte) bool {
 	return true
 }
 
-// watchLink cuts the connection when a ping gets no answer.
-func watchLink(ctx context.Context, conn *websocket.Conn, cut context.CancelCauseFunc) {
+// watchLink cuts the connection when a ping gets no answer, and reports the others.
+func watchLink(ctx context.Context, conn *websocket.Conn, cut context.CancelCauseFunc, answered func()) {
 	ticker := time.NewTicker(pingInterval)
 	defer ticker.Stop()
 	for {
@@ -221,6 +232,7 @@ func watchLink(ctx context.Context, conn *websocket.Conn, cut context.CancelCaus
 		if err != nil {
 			return // Closed otherwise: the read tells why.
 		}
+		answered()
 	}
 }
 

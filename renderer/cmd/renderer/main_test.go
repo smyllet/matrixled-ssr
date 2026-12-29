@@ -40,22 +40,26 @@ func (b *logBuffer) String() string {
 }
 
 // startRenderer runs the whole program. stop asks it to end, as a signal does.
-func startRenderer(t *testing.T, platform string) (result <-chan error, stop func(), logs *logBuffer) {
+func startRenderer(t *testing.T, platform, stateFile string) (result <-chan error, stop func(), logs *logBuffer) {
 	t.Helper()
 	ctx, cancel := context.WithCancelCause(context.Background())
 	logs = &logBuffer{}
 	done := make(chan error, 1)
+	ended := make(chan struct{})
 	go func() {
+		defer close(ended)
 		done <- run(ctx, environment(map[string]string{
 			platformURLEnv: platform,
 			listenAddrEnv:  "127.0.0.1:0",
+			stateFileEnv:   stateFile,
 		}), slog.New(slog.NewTextHandler(logs, nil)))
 	}()
 	stop = func() { cancel(errors.New("terminated signal received")) }
 	t.Cleanup(func() {
 		stop()
-		if strings.Contains(logs.String(), "verysecret") {
-			t.Errorf("a token was logged: %s", logs)
+		<-ended // It writes in a directory about to be removed.
+		if strings.Contains(logs.String(), "verysecret") || strings.Contains(logs.String(), "$scrypt") {
+			t.Errorf("a token or a hash was logged: %s", logs)
 		}
 	})
 	return done, stop, logs
@@ -105,7 +109,7 @@ func TestRun(t *testing.T) {
 			close(revoked)
 		}))
 		defer platform.Close()
-		result, stop, logs := startRenderer(t, platform.URL)
+		result, stop, logs := startRenderer(t, platform.URL, newStatePath(t))
 		endpoint := waitFor(t, "renderer.hello", endpoints)
 
 		// A nil list would be a JSON null, which the platform refuses for good.
@@ -183,7 +187,7 @@ func TestRun(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 		}))
 		defer platform.Close()
-		result, _, _ := startRenderer(t, platform.URL)
+		result, _, _ := startRenderer(t, platform.URL, newStatePath(t))
 		if err := waitFor(t, "end of the renderer", result); err == nil || !strings.Contains(err.Error(), "401") {
 			t.Errorf("error = %v", err)
 		}
@@ -192,7 +196,7 @@ func TestRun(t *testing.T) {
 	t.Run("a signal while the platform is unreachable is not a failure", func(t *testing.T) {
 		platform := httptest.NewServer(http.NotFoundHandler())
 		platform.Close()
-		result, stop, _ := startRenderer(t, platform.URL)
+		result, stop, _ := startRenderer(t, platform.URL, newStatePath(t))
 		stop()
 		if err := waitFor(t, "end of the renderer", result); err != nil {
 			t.Error(err)

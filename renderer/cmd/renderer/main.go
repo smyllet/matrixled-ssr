@@ -21,6 +21,7 @@ import (
 	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/registry"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/scene"
+	"github.com/smyllet/matrixled-ssr/renderer/internal/state"
 )
 
 const (
@@ -40,7 +41,7 @@ func main() {
 }
 
 // run serves until ctx is done, the HTTP server fails, or the platform refuses a
-// renderer that never received anything to serve.
+// renderer that has no registry to serve, neither received nor saved.
 func run(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
 	config, err := loadConfig(getenv)
 	if err != nil {
@@ -66,21 +67,31 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 		AuthTimeout: device.DefaultAuthTimeout,
 		Log:         log,
 	})
+	token, _ := credential.Parse(config.token, credential.ScopeRenderer)
+	file := state.File{Path: config.stateFile, Platform: config.controlURL, Renderer: token.Prefix}
+	var hasRegistry atomic.Bool
+	hasRegistry.Store(restore(file, devices, log))
+
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", devices)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	defer transport.CloseIdleConnections()
-	var synced atomic.Bool
+	changed := make(chan struct{}, 1)
 	platform := &control.Client{
 		URL:   config.controlURL,
 		Token: config.token,
 		Hello: hello(config.endpoints),
 		Apply: func(r *registry.Registry) {
 			devices.Apply(r)
-			synced.Store(true)
+			hasRegistry.Store(true)
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
 		},
+		Contact:   devices.Contact,
 		Log:       log,
 		Transport: transport,
 	}
@@ -95,11 +106,12 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 			fail(err)
 		}
 	})
+	running.Go(func() { keepSaved(ctx, file, devices, changed, log) })
 	running.Go(func() {
 		err := platform.Run(ctx)
 		switch {
 		case err == nil:
-		case synced.Load():
+		case hasRegistry.Load():
 			log.Error("no longer connected to the platform, serving the last registry", "reason", err)
 		default:
 			fail(err)
