@@ -5,7 +5,10 @@ HUB75.
 
 Il est **minimal** : une dalle 64×32 sur une Adafruit MatrixPortal S3, le WiFi, l'adresse du renderer et le token
 étant compilés dans le firmware. Il affiche les `FULL_FRAME` et les `DELTA_FRAME`, en `ws://` : ni bootstrap,
-ni `STATUS_UPDATE`, ni mise à jour à distance. Le renderer n'émet pas encore de `DELTA_FRAME`.
+ni `STATUS_UPDATE`, ni mise à jour à distance.
+
+**Un firmware antérieur à la réception des `DELTA_FRAME` est à reflasher** : il ferme la connexion à la première qu'il
+reçoit, donc juste après la première image, puis recommence à chaque reconnexion.
 
 ## Installer
 

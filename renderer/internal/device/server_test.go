@@ -344,6 +344,7 @@ func TestApply(t *testing.T) {
 		h.server.Render = func(width, height, frame int) []byte {
 			if slow.Load() {
 				time.Sleep(time.Second)
+				frame += 100 // The new scene has to differ from the image being sent.
 			}
 			return testImage(width, height, frame)
 		}
@@ -353,7 +354,7 @@ func TestApply(t *testing.T) {
 		slow.Store(true)
 		h.apply(scenes{"small": {Width: 3, Height: 2, TargetFPS: 25}}, alone())
 		c.expectNewConfig(config(device, 25))
-		if got := c.frame()[0]; got != 0 {
+		if got := c.frame()[0]; got != 100 {
 			t.Errorf("first frame = %d, from the scene that was left", got)
 		}
 	})

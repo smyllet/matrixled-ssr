@@ -2,7 +2,7 @@
 
 > **Ces documents décrivent l'architecture cible, que le code n'implémente aujourd'hui qu'en partie.** Le modèle
 > `Renderer` / `Device` / `Scene` existe ; le [renderer Go](../renderer/README.md) sert les devices et les scènes
-> que la plateforme lui envoie, mais n'affiche qu'une mire, sans `DELTA_FRAME` ni remontée d'état ; le
+> que la plateforme lui envoie, mais n'affiche qu'une mire, sans remontée d'état ; le
 > [simulateur](SIMULATOR.md#état-actuel) est partiel, le [firmware](../firmware/README.md) minimal.
 > L'écart se lit dans les [issues](#travaux-en-cours), et il est censé se réduire : une spec et un code qui
 > divergent sont un défaut, pas un état de fait.

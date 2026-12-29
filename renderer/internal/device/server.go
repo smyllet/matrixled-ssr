@@ -43,7 +43,7 @@ type Options struct {
 	// Verify tells whether a secret matches the hash of a device. An error means
 	// that it could not tell.
 	Verify func(ctx context.Context, secret, hash string) (bool, error)
-	// Render returns a new RGB888 image.
+	// Render returns a new RGB888 image, which nothing modifies afterwards.
 	Render      func(width, height, frame int) []byte
 	AuthTimeout time.Duration
 	Log         *slog.Logger
@@ -163,7 +163,7 @@ func (s *Server) serve(conn *websocket.Conn, messages <-chan message, log *slog.
 		"firmware", fmt.Sprintf("%d.%d", hello.FirmwareVersion>>8, hello.FirmwareVersion&0xFF),
 		"simulated", hello.Simulated())
 
-	var sequence uint32
+	frames := frameEncoder{width: hello.Width, height: hello.Height}
 	for {
 		select {
 		case <-s.ctx.Done():
@@ -184,16 +184,11 @@ func (s *Server) serve(conn *websocket.Conn, messages <-chan message, log *slog.
 				}
 			}
 			if next.pixels != nil {
-				frame := protocol.FullFrame{
-					Sequence: sequence,
-					Width:    hello.Width,
-					Height:   hello.Height,
-					Pixels:   next.pixels,
+				if frame := frames.encode(next.pixels); frame != nil {
+					if err := s.write(conn, frame); err != nil {
+						return err
+					}
 				}
-				if err := s.write(conn, frame.Encode()); err != nil {
-					return err
-				}
-				sequence++
 			}
 		}
 	}
