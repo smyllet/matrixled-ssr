@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { toTypedSchema } from '@vee-validate/zod'
 import { AlertCircleIcon } from 'lucide-vue-next'
 import { useForm } from 'vee-validate'
 import z from 'zod'
@@ -16,7 +15,7 @@ const loginError = ref<string | null>(null)
 const formSchema = computed(() =>
   toTypedSchema(
     z.object({
-      email: z.string().email(),
+      email: z.email(),
       password: z.string(),
     })
   )

@@ -9,7 +9,6 @@ import {
 import { PROTOCOL_MAXIMUM_PIXELS } from '@matrixled-ssr/backend/constants/protocol'
 import { isDisplayable } from '@matrixled-ssr/backend/shared/geometry'
 import { AlertCircleIcon, ChevronsUpDown } from 'lucide-vue-next'
-import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 
@@ -61,12 +60,16 @@ const formSchema = computed(() =>
     z
       .object({
         name: z.string().min(3).max(100),
-        width: z.coerce.number().int().min(1),
-        height: z.coerce.number().int().min(1),
+        width: z.coerce.number<number>().int().min(1),
+        height: z.coerce.number<number>().int().min(1),
         kind: z.enum(['hardware', 'simulator']),
-        brightness: z.coerce.number().int().min(0).max(DEVICE_MAXIMUM_BRIGHTNESS),
-        maxFps: z.coerce.number().int().min(NO_MAX_FPS).max(DEVICE_MAXIMUM_MAX_FPS),
-        offlineGrace: z.coerce.number().int().min(NO_OFFLINE_GRACE).max(DEVICE_MAXIMUM_INTEGER),
+        brightness: z.coerce.number<number>().int().min(0).max(DEVICE_MAXIMUM_BRIGHTNESS),
+        maxFps: z.coerce.number<number>().int().min(NO_MAX_FPS).max(DEVICE_MAXIMUM_MAX_FPS),
+        offlineGrace: z.coerce
+          .number<number>()
+          .int()
+          .min(NO_OFFLINE_GRACE)
+          .max(DEVICE_MAXIMUM_INTEGER),
         scene: z.string(),
       })
       .refine((values) => values.width * values.height <= PROTOCOL_MAXIMUM_PIXELS, {
