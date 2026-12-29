@@ -78,6 +78,7 @@ func TestVerifyRefusesUnusableHashes(t *testing.T) {
 		"too expensive":           cheapHash(t, "n=1048576,r=8,p=1"),
 		"an overflowing product":  cheapHash(t, "n=4294967296,r=4294967296,p=1"),
 		"each at the bound":       cheapHash(t, "n=262144,r=262144,p=262144"),
+		"a product of 2^31":       cheapHash(t, "n=65536,r=128,p=256"),
 		"a zero parameter":        cheapHash(t, "n=16,r=0,p=1"),
 		"a negative parameter":    cheapHash(t, "n=16,r=-1,p=-1"),
 		"not a power of two":      cheapHash(t, "n=15,r=1,p=1"),

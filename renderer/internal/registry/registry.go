@@ -157,8 +157,10 @@ func (r *Registry) addDevice(p devicePayload) error {
 }
 
 func checkGeometry(width, height int) error {
-	// The sides are bounded first: their product could overflow.
-	if width < 1 || height < 1 || width > maxPixels || height > maxPixels || width*height > maxPixels {
+	// The sides are bounded first, and the product is 64-bit even where int is
+	// not: it would overflow.
+	if width < 1 || height < 1 || width > maxPixels || height > maxPixels ||
+		int64(width)*int64(height) > maxPixels {
 		return fmt.Errorf("invalid geometry %dx%d", width, height)
 	}
 	return nil

@@ -94,13 +94,14 @@ func parseHash(hash string) (scryptHash, error) {
 		parts[2] != fmt.Sprintf("n=%d,r=%d,p=%d", h.n, h.r, h.p) {
 		return h, errors.New("invalid scrypt parameters")
 	}
-	// Each one is bounded first: their product could overflow.
+	// Each one is bounded first, and the product is 64-bit even where int is not:
+	// it would overflow.
 	for _, parameter := range []int{h.n, h.r, h.p} {
 		if parameter < 1 || parameter > maxCost {
 			return h, errors.New("scrypt parameters out of bounds")
 		}
 	}
-	if h.n*h.r*h.p > maxCost {
+	if int64(h.n)*int64(h.r)*int64(h.p) > maxCost {
 		return h, errors.New("scrypt parameters too expensive")
 	}
 	var err error

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -77,8 +78,8 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("89-7 89-8 a device is served from the registry, and stays so once the platform refuses the renderer", func(t *testing.T) {
-		endpoints := make(chan string, 1)
+	t.Run("89-2 89-7 89-8 a device is served from the registry, and stays so once the platform refuses the renderer", func(t *testing.T) {
+		endpoints, hellos := make(chan string, 1), make(chan control.Hello, 1)
 		revoke, revoked := make(chan struct{}), make(chan struct{})
 		platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != control.Path || r.Header.Get("Authorization") != "Bearer "+testToken {
@@ -97,6 +98,7 @@ func TestRun(t *testing.T) {
 				return
 			}
 			conn.Write(r.Context(), websocket.MessageText, sync)
+			hellos <- hello.Payload
 			endpoints <- hello.Payload.Endpoints[0]
 			<-revoke
 			conn.Close(4003, "")
@@ -105,6 +107,23 @@ func TestRun(t *testing.T) {
 		defer platform.Close()
 		result, stop, logs := startRenderer(t, platform.URL)
 		endpoint := waitFor(t, "renderer.hello", endpoints)
+
+		// A nil list would be a JSON null, which the platform refuses for good.
+		declared := control.Hello{
+			Version:          version,
+			ProtocolVersions: []int{1},
+			Capabilities: control.Capabilities{
+				PanelTypes:          []string{"hub75"},
+				SceneSchemaVersions: []int{1},
+				SceneNodes:          []string{},
+				MaxDevices:          32,
+				MaxPixelsPerDevice:  65536,
+			},
+			Endpoints: []string{endpoint},
+		}
+		if got := <-hellos; !reflect.DeepEqual(got, declared) {
+			t.Errorf("89-2 renderer.hello = %+v, want %+v", got, declared)
+		}
 
 		// The registry may still be on its way: devices get a 503 until then.
 		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)

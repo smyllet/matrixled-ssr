@@ -67,6 +67,7 @@ func TestDecodeRejects(t *testing.T) {
 		{"an empty prefix", "ba9876543210", ""},
 		{"a zero width", `"width": 128`, `"width": 0`},
 		{"too many pixels", `"width": 128`, `"width": 1025`},
+		{"a product of 2^32", `"width": 128,` + "\n        " + `"height": 64`, `"width": 65536, "height": 65536`},
 		{"a brightness out of range", `"brightness": 255`, `"brightness": 256`},
 		{"no brightness", `"brightness": 255`, `"brightness": null`},
 		{"a zero cadence", `"target_fps": 30`, `"target_fps": 0`},
