@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "type": "renderer.hello",
+  "id": "0d9c1f3e-7b52-4b0c-9a7e-3c1d5e6f7a80",
+  "payload": {
+    "version": "0.1.0",
+    "protocol_versions": [
+      1
+    ],
+    "capabilities": {
+      "panel_types": [
+        "hub75"
+      ],
+      "scene_schema_versions": [
+        1
+      ],
+      "scene_nodes": [],
+      "max_devices": 32,
+      "max_pixels_per_device": 65536
+    },
+    "endpoints": [
+      "ws://127.0.0.1:8889"
+    ]
+  }
+}

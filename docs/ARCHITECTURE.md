@@ -140,7 +140,7 @@ ajoutées. Voir [SELF-HOSTING.md](SELF-HOSTING.md).
 
 Le renderer met en cache les empreintes de tokens device pour rester autonome
 ([ADR-0008](adr/0008-renderer-autonome.md)). Une révocation n'est donc **pas instantanée**. Trois mécanismes la
-bornent : un événement de révocation poussé sur le canal de contrôle, un **bail de session** par device qui
+bornent : une révocation poussée aussitôt sur le canal de contrôle, un **bail de session** par device qui
 expire faute de contact avec la plateforme ([ADR-0015](adr/0015-bail-de-session-device.md)), et un comportement
 défini quand le renderer est hors ligne. La fenêtre d'exposition est donc finie, et sa durée se règle par dalle.
 Voir [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md).
@@ -149,9 +149,9 @@ Voir [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md).
 
 Quand un renderer redémarre ou que sa connexion de contrôle est rompue, son état peut avoir divergé.
 
-À la reconnexion, il annonce sa **version d'état** dans son message d'ouverture. Adonis répond soit par les
-changements manquants, soit par le registre complet s'il ne peut pas calculer le delta. L'opération est
-idempotente : la rejouer ne produit aucun effet de bord.
+À la reconnexion, Adonis lui envoie son **registre complet**, comme il le fait après chaque changement
+([ADR-0026](adr/0026-registre-complet-a-chaque-changement.md)). Le renderer le compare au sien et applique la différence.
+L'opération est idempotente : la rejouer ne produit aucun effet de bord.
 
 C'est le pendant de ce qu'une architecture à état partagé aurait fourni gratuitement. C'est le coût assumé de
 [ADR-0007](adr/0007-plan-de-controle-wss.md).

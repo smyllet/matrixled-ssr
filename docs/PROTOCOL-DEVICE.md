@@ -207,7 +207,7 @@ implémentation qui les confondrait n'échouerait pas bruyamment.
 **Total = 10 octets**
 
 La cadence transmise ici est celle de la scène, éventuellement divisée par le plafond du device. Le calcul est
-fait par Adonis : le device reçoit un seul chiffre et n'arbitre rien.
+fait par le renderer ([PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#syncfull)) : le device reçoit un seul chiffre et n'arbitre rien.
 
 `CONFIG` peut être renvoyé à tout moment pour modifier luminosité ou cadence sans rouvrir la connexion. Un
 changement de géométrie, lui, impose une reconnexion.

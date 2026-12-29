@@ -132,7 +132,7 @@ la page ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)) :
 1. `POST /api/v1/devices/:id/credential` — refusé si le device n'appartient pas à l'utilisateur, et refusé aussi
    si son renderer est hors ligne : le secret frais ne pourrait pas l'atteindre, et l'ancien serait détruit pour
    rien.
-2. Adonis pousse `device.credential_rotated` au renderer, **puis** rend le token à la page.
+2. Adonis envoie la nouvelle empreinte au renderer, dans un `sync.full`, **puis** rend le token à la page.
 3. La page enchaîne le bootstrap et le `DEVICE_HELLO` habituels, sans rien de spécifique au navigateur.
 
 Le secret reste **en mémoire** dans l'onglet, jamais en `localStorage` : un nouveau est à un clic, le persister
