@@ -40,6 +40,15 @@ export function useDashboardConnection() {
   const transmit = new Transmit({
     baseUrl: window.location.origin,
     /**
+     * The client defaults to `crypto.randomUUID`, which browsers only expose in
+     * a secure context: it is missing when the dashboard is opened over plain
+     * HTTP by LAN address. `getRandomValues` has no such restriction.
+     */
+    uidGenerator: () =>
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, '0')
+      ).join(''),
+    /**
      * The subscription HTTP calls answer 401 once the session has expired.
      * This mirrors the `beforeError` hook of `app/plugins/api.ts`, which does
      * the same for the REST client.

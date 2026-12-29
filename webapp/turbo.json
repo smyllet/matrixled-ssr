@@ -25,6 +25,9 @@
     },
     "dev": {
       "cache": false,
+      "passThroughEnv": [
+        "NUXT_HOST"
+      ],
       "persistent": true
     },
     "test": {
