@@ -4,8 +4,8 @@ Reçoit les frames du renderer par le [protocole device](../docs/PROTOCOL-DEVICE
 HUB75.
 
 Il est **minimal** : une dalle 64×32 sur une Adafruit MatrixPortal S3, le WiFi, l'adresse du renderer et le token
-étant compilés dans le firmware. Il n'affiche que des `FULL_FRAME`, en `ws://` : ni bootstrap, ni `DELTA_FRAME`,
-ni `STATUS_UPDATE`, ni mise à jour à distance.
+étant compilés dans le firmware. Il affiche les `FULL_FRAME` et les `DELTA_FRAME`, en `ws://` : ni bootstrap,
+ni `STATUS_UPDATE`, ni mise à jour à distance. Le renderer n'émet pas encore de `DELTA_FRAME`.
 
 ## Installer
 

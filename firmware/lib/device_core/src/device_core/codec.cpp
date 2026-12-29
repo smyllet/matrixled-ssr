@@ -9,6 +9,8 @@ namespace {
 constexpr size_t kHelloHeaderSize = 11;
 constexpr size_t kConfigSize = 10;
 constexpr size_t kFrameHeaderSize = 9;
+constexpr size_t kDeltaHeaderSize = 7;
+constexpr size_t kDeltaEntrySize = 5;
 constexpr size_t kErrorHeaderSize = 4;
 
 constexpr uint8_t kMaxTargetFps = 60;
@@ -105,6 +107,30 @@ Reject decodeFullFrame(const uint8_t *data, size_t size, uint16_t width, uint16_
   out.height = frameHeight;
   out.pixels = data + kFrameHeaderSize;
   return Reject::None;
+}
+
+Reject decodeDeltaFrame(const uint8_t *data, size_t size, uint16_t width, uint16_t height,
+                        DeltaFrame &out) {
+  const Reject type = checkType(data, size, kTypeDeltaFrame);
+  if (type != Reject::None) return type;
+  if (size < kDeltaHeaderSize) return Reject::WrongSize;
+
+  const DeltaFrame frame = {readU32(data + 1), readU16(data + 5), data + kDeltaHeaderSize};
+  if (size != kDeltaHeaderSize + frame.count * kDeltaEntrySize) return Reject::WrongSize;
+
+  // 32 bits: a 256x256 panel has one pixel more than a u16 can count.
+  const uint32_t pixelCount = static_cast<uint32_t>(width) * height;
+  for (uint16_t i = 0; i < frame.count; i++) {
+    if (deltaEntry(frame, i).index >= pixelCount) return Reject::GeometryMismatch;
+  }
+
+  out = frame;
+  return Reject::None;
+}
+
+DeltaEntry deltaEntry(const DeltaFrame &frame, uint16_t position) {
+  const uint8_t *entry = frame.entries + position * kDeltaEntrySize;
+  return {readU16(entry), {entry[2], entry[3], entry[4]}};
 }
 
 Reject decodeError(const uint8_t *data, size_t size, ErrorMessage &out) {
