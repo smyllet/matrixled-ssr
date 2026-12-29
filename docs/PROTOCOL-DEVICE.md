@@ -389,3 +389,6 @@ Une implémentation conforme doit :
 - n'exiger aucun en-tête HTTP personnalisé à l'ouverture de la connexion.
 
 Le [simulateur](SIMULATOR.md) fait office d'implémentation de référence.
+
+Les implémentations partageront des vecteurs de test, dans `protocol/vectors/`
+([ADR-0025](adr/0025-un-seul-depot.md)). Ils arrivent avec le premier codec.

@@ -29,9 +29,11 @@ commit message. Name the alternative you rejected and why. If the decision repla
 ADR `Remplacé par ADR-XXXX` instead of editing it — the point of the folder is that a decision can be reopened
 by reading one file rather than redoing the analysis.
 
-**When you finish a piece of work**, close its sub-issue and tick the matching checkbox in the parent epic.
-Sub-issues carry `Depends on #N` lines and acceptance criteria; if the work turns out larger than the issue
-describes, open a new issue rather than quietly widening the scope of the current one.
+**When a piece of work is merged**, its sub-issue is closed and the matching checkbox ticked in the parent epic.
+A pull request that covers every criterion says `Closes #N`, a partial one only `#N`. Sub-issues carry
+`Depends on #N` lines and acceptance criteria; if the work turns out larger than the issue describes, it takes a
+new issue rather than a quietly widened scope. An agent proposes to create an issue, close one or tick a
+checkbox, and waits for the answer.
 
 **The "Known hazards" section below is meant to shrink.** When you fix one of them, delete the entry and close
 the issue it points at. An entry that stays after the problem is gone is worse than no entry.
@@ -89,6 +91,18 @@ Node 24.9 or later (`.nvmrc`; the control plane needs `shouldUpgradeCallback`), 
 `minimumReleaseAge` in `pnpm-workspace.yaml` holds installs back to versions published at least three days ago.
 A brand-new release therefore resolves to the previous one rather than failing — if a version you expect does
 not appear, check its publication date before assuming the lockfile is stale.
+
+## Definition of done
+
+Implementation follows the [implement-feature](.claude/skills/implement-feature/SKILL.md) skill, review follows
+[review-changes](.claude/skills/review-changes/SKILL.md). A change is done when:
+
+- every acceptance criterion it covers has a test whose title starts with the criterion's identifier: `33-2` is
+  the second criterion of issue #33, counted in the order of the issue. One that can only be checked by hand is
+  named in the pull request;
+- lint, format, typecheck and tests pass for every component it touches;
+- interface strings exist in `en` and `fr`;
+- specs, glossary and ADRs match the code, and the pull request names the issue it closes or advances.
 
 ## Architecture
 
