@@ -1,5 +1,4 @@
 import { CONTROL_CLOSE } from '#constants/control'
-import { RegistrySync } from '#control_plane/registry_sync'
 import { RendererConnections } from '#control_plane/renderer_connections'
 import RendererUpdated from '#events/renderer_updated'
 import { rendererCredentials } from '#guards/credentials'
@@ -21,10 +20,12 @@ import {
   type HelloMessage,
   type RegistryMessage,
 } from '#tests/control_client'
+import { controlIdle } from '#tests/bootstrap'
 import { createUser } from '#tests/helpers'
 import app from '@adonisjs/core/services/app'
 import emitter from '@adonisjs/core/services/emitter'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 import { once } from 'node:events'
 
@@ -71,14 +72,11 @@ function lastRegistry(
 }
 
 /**
- * Lets the emitter hand the last events to their listeners, settles what they
- * queued, then lets it cross the loopback: a message sent before the pong is
- * received before it.
+ * Settles what the control plane has queued, then lets it cross the loopback: a
+ * message sent before the pong is received before it.
  */
 async function settle(socket: Awaited<ReturnType<typeof connect>>) {
-  await new Promise((resolve) => setImmediate(resolve))
-  const registrySync = await app.container.make(RegistrySync)
-  await registrySync.idle()
+  await controlIdle()
   const pong = once(socket, 'pong')
   socket.ping()
   await pong
@@ -125,6 +123,25 @@ test.group('Renderer hello', () => {
     assert.lengthOf(messages, 0)
   })
 
+  test('89-1 closes with 4000 on an address PostgreSQL cannot store', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { renderer, token } = await issueRendererToken()
+    const hello = await example<HelloMessage>('renderer_hello')
+
+    for (const character of ['\u0000', '\ud800']) {
+      hello.payload.endpoints = [`ws://127.0.0.1:8889/${character}`]
+
+      const socket = await connect(token)
+      cleanup(leave(socket, renderer.id))
+      const closed = closeCode(socket)
+      socket.send(JSON.stringify(hello))
+
+      assert.equal(await closed, CONTROL_CLOSE.invalidHello, JSON.stringify(character))
+    }
+  })
+
   test('89-1 ignores the hello of a connection that has been replaced', async ({
     assert,
     cleanup,
@@ -168,6 +185,24 @@ test.group('Renderer hello', () => {
 
     const after = await stored(renderer.id)
     assert.isNull(after.version)
+  })
+
+  test('89-1 ignores a second hello on the same connection', async ({ assert, cleanup }) => {
+    const { renderer, socket, messages } = await online(cleanup)
+    const hello = await example<HelloMessage>('renderer_hello')
+    const declared = hello.payload.endpoints
+
+    hello.payload.endpoints = ['ws://192.168.1.60:8889']
+    socket.send(JSON.stringify(hello))
+    /**
+     * The first round trip has the hello received, the second its effects.
+     */
+    await settle(socket)
+    await settle(socket)
+
+    const after = await stored(renderer.id)
+    assert.deepEqual(after.endpoints, declared)
+    assert.lengthOf(messages, 1)
   })
 
   test('89-2 ignores and logs a message it cannot interpret', async ({ assert, cleanup }) => {
@@ -292,6 +327,20 @@ test.group('Registry sync', () => {
       offline_grace: 604800,
       scene_id: scene.id,
     })
+    const unbounded = message.payload.devices.find((device) => device.device_id === second.id)
+    assert.deepEqual(unbounded, {
+      device_id: second.id,
+      token_prefix: second.tokenPrefix,
+      token_hash: second.tokenHash,
+      panel_type: 'hub75',
+      width: 64,
+      height: 32,
+      chain_length: 1,
+      brightness: 128,
+      max_fps: null,
+      offline_grace: null,
+      scene_id: scene.id,
+    })
     assert.match(first.tokenHash, /^\$scrypt\$n=\d+,r=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$/)
   })
 
@@ -372,6 +421,23 @@ test.group('Registry sync', () => {
       messages,
       (payload) => payload.scenes.length === 0 && payload.devices[0].scene_id === null
     )
+  })
+
+  test('89-4 saves a scene and its new version together, or neither', async ({ assert }) => {
+    const { scenes } = await services()
+    const user = await createUser()
+    const scene = await scenes.createScene({ name: 'Clock', ...GEOMETRY, userId: user.id })
+
+    /**
+     * The largest integer the column holds: the increment fails.
+     */
+    await db.from('scenes').where('id', scene.id).update({ version: 2_147_483_647 })
+    await scene.refresh()
+
+    await assert.rejects(() => scenes.patchScene(scene, { name: 'Renamed' }))
+
+    await scene.refresh()
+    assert.equal(scene.name, 'Clock')
   })
 
   test('89-4 sends a moved device to both renderers', async ({ assert, cleanup }) => {
