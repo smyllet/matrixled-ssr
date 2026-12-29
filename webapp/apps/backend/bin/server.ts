@@ -14,8 +14,10 @@ const { Ignitor, prettyPrintError } = await import('@adonisjs/core')
 type ControlPlane = typeof import('#control_plane/renderer_control_server')
 
 /**
- * Loaded once the application has booted: the control plane reads Adonis
- * services, which do not exist before.
+ * Loaded while the application starts, not in a `booted` hook: the control
+ * plane pulls in the models, and `User` captures the hash service when it is
+ * evaluated. That service is itself filled by a `booted` hook, which would run
+ * after ours and leave every login and signup failing.
  */
 let createServerWithRendererControl: ControlPlane['createServerWithRendererControl']
 let rendererControl: ReturnType<ControlPlane['createServerWithRendererControl']>['control']
@@ -42,7 +44,7 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.booting(async () => {
       await import('#start/env')
     })
-    app.booted(async () => {
+    app.starting(async () => {
       ;({ createServerWithRendererControl } =
         await import('#control_plane/renderer_control_server'))
     })
