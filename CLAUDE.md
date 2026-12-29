@@ -7,9 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
 the Go renderer shows the same test pattern for every scene, keeps the registry it receives from the platform in
-memory only, and sends neither `DELTA_FRAME` nor any status, the simulator is a page that takes its address and token
-from local variables, and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi, renderer address and
-token compiled in.
+memory only, and sends neither `DELTA_FRAME` nor any status, the simulator sends no `STATUS_UPDATE` and does not
+reconnect, and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi, renderer address and token
+compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -250,9 +250,10 @@ instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.
   refers to server-side rendering of LED **frames**, not HTML.
 - shadcn-nuxt components are auto-imported with a `Ui` prefix (`UiButton`, `UiTable`).
 - In dev, `/api` is proxied to `http://localhost:3333/api` by Nitro; there is no CORS setup in dev.
-- **The simulator** (`app/pages/simulator.vue`) sits on `app/lib/simulator/`: a pure codec and a WebSocket session,
-  neither knowing Vue. The codec is written from the spec, never from the Go code: two independent implementations
-  are what verifies the protocol. Frames go straight to the canvas, outside Vue's reactivity.
+- **The simulator** (`app/pages/simulator.vue`) sits on `app/lib/simulator/`: a pure codec, a WebSocket session, and
+  the connection that leads to it — rotation, bootstrap, choice of the address —, none knowing Vue. The codec is
+  written from the spec, never from the Go code: two independent implementations are what verifies the protocol.
+  Frames go straight to the canvas, outside Vue's reactivity.
 - All user-facing strings go through i18n (`i18n/locales/{en,fr}.json`).
 - **A sheet holding a form must call `useReseedOnOpen(open, form[, seed])`.** A sheet unmounts its content when
   it closes and vee-validate drops the value of every field it sees unmount, so a form reopened comes back

@@ -9,38 +9,28 @@ les frames reçues sur un canvas.
 
 ## État actuel
 
-La page `/simulator` du dashboard se connecte à un renderer, envoie `DEVICE_HELLO` et affiche les frames
-reçues, `FULL_FRAME` et `DELTA_FRAME`, avec la phase de la connexion, la géométrie, la luminosité, la cadence, les FPS
-reçues, la dernière séquence et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se
-déclare toujours en 64×32.
+La page `/simulator` du dashboard propose les devices `kind = simulator` de l'utilisateur. « Connecter » fait tourner le
+credential du device choisi, demande les adresses du renderer au bootstrap, envoie `DEVICE_HELLO` avec la géométrie du
+device et affiche les frames reçues, `FULL_FRAME` et `DELTA_FRAME`. La page montre la phase de la connexion, la
+géométrie, la luminosité, la cadence, les FPS reçues, la dernière séquence et la dernière erreur. La luminosité est
+affichée, pas appliquée à l'image.
 
-Elle ne fait pas encore le reste de cette spec : choix du device, bootstrap et rotation du credential,
-`STATUS_UPDATE`, octets reçus et journal des messages. Elle ne se reconnecte pas seule.
+Elle ne fait pas encore le reste de cette spec : `STATUS_UPDATE`, part de `FULL` et de `DELTA`, octets reçus et journal
+des messages. Elle ne se reconnecte pas seule.
 
-L'adresse et le token viennent de deux variables, `NUXT_PUBLIC_SIMULATOR_RENDERER_URL` et
-`NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN`. C'est provisoire, jusqu'à la rotation décrite
-[plus bas](#comment-il-obtient-son-token), et **réservé au développement local** : Nuxt écrit une variable publique dans
-la page servie, donc quiconque ouvre le dashboard peut lire ce token. Un `pnpm build` lit aussi le `.env` et l'inscrit
-dans le résultat. Sans ces deux variables, la page dit quoi configurer et le menu ne la propose pas.
+Le renderer du dépôt n'a pas encore de client du plan de contrôle : il ne déclare aucune adresse à la plateforme et
+n'apprend pas les tokens. En attendant, la page s'arrête sur l'erreur qui le dit. Côté plateforme, le refus `409` d'une
+rotation quand le renderer est hors ligne n'est pas encore en place non plus.
 
 ### Lancer le renderer et le simulateur
 
-Le dashboard doit déjà fonctionner ([démarrage](../README.md#démarrage)), et le renderer être
-[relié à la plateforme](../renderer/README.md#lancer).
+1. Démarrer le dashboard ([démarrage](../README.md#démarrage)), puis
+   [relier le renderer à la plateforme](../renderer/README.md#lancer).
+2. Dans le dashboard, créer un device simulateur de 64×32, assigné à ce renderer et à une scène de 64×32. Le token
+   affiché à la création ne sert pas : le simulateur en demande un nouveau.
+3. Ouvrir http://localhost:3000/simulator, choisir le device et cliquer sur « Connecter ».
 
-1. Dans le dashboard, créer un device simulateur de 64×32, assigné à ce renderer et à une scène de 64×32. Copier son
-   token, qui n'est affiché qu'une fois.
-2. Depuis `webapp/`, créer la configuration de la page, une seule fois :
-
-   ```bash
-   cp apps/frontend/.env.example apps/frontend/.env
-   ```
-
-   Y remplacer la valeur de `NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN` par ce token, puis relancer `pnpm dev`. Un token
-   régénéré dans le dashboard est à recopier ici.
-
-Ouvrir http://localhost:3000/simulator et cliquer sur « Connecter ». Ce que l'image doit montrer est décrit dans
-[renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
+Ce que l'image doit montrer est décrit dans [renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
 
 ## Ce que c'est, et ce que ce n'est pas
 
@@ -142,8 +132,9 @@ de mourir. Et le `token_prefix` change à chaque ouverture : il n'identifie donc
 c'est l'`id` qui le fait.
 
 Si le renderer n'a pas encore appliqué la rotation quand la page se présente, le handshake échoue en
-`ERROR 0x04` et le simulateur réessaie quelques fois. Dans cette fenêtre, et dans elle seule, un refus
-d'authentification est transitoire par construction.
+`ERROR 0x04` et le simulateur réessaie, trois fois au plus et dans les dix secondes qui suivent la rotation. Dans cette
+fenêtre, et dans elle seule, un refus d'authentification est transitoire par construction. Une session déjà acceptée
+n'est jamais réessayée : le renderer connaissait le token.
 
 ## Attendus fonctionnels
 
@@ -179,6 +170,10 @@ Il ne propose donc que les `renderer_urls` compatibles avec **l'origine de la pa
 
 Le cas qui justifie le simulateur — développer le renderer et le dashboard sans matériel — tombe dans la
 première ligne. La contrainte ne mord que sur le dashboard hébergé.
+
+Quand il en reste plusieurs, il les essaie dans l'ordre reçu et passe à la suivante si la connexion ne s'ouvre pas dans
+les cinq secondes. Dès qu'un renderer a répondu, même par un refus, il n'en essaie pas d'autre : toutes ces adresses
+mènent au même renderer.
 
 Quand aucune URL n'est utilisable, le simulateur doit le **dire** plutôt que d'échouer à la connexion : Adonis ne
 peut pas vérifier ce qu'un renderer déclare, donc un `wss://` annoncé peut très bien présenter un certificat que

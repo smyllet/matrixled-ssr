@@ -1,4 +1,4 @@
-import type { DeviceConfig, FullFrame, RejectReason } from './codec'
+import type { DeviceConfig, FullFrame, Geometry, RejectReason } from './codec'
 import {
   FLAG_SIMULATED,
   MESSAGE_TYPE,
@@ -11,11 +11,11 @@ import {
   encodeDeviceHello,
 } from './codec'
 
-/** Geometry the simulator declares, the one of the renderer's hard-coded scene. */
-export const DECLARED_GEOMETRY = { width: 64, height: 32 }
-
 /** 1.0, encoded as major × 256 + minor. */
 const FIRMWARE_VERSION = 0x0100
+
+/** A browser may wait for minutes on an address where nothing answers. */
+const OPEN_TIMEOUT_MS = 5000
 
 export type SessionPhase = 'disconnected' | 'connecting' | 'handshake' | 'connected'
 
@@ -34,6 +34,8 @@ export type SessionError =
 export interface SessionOptions {
   url: string
   token: string
+  /** Declared in `DEVICE_HELLO`, the only one accepted afterwards. */
+  geometry: Geometry
   /** Called when `phase`, `config` or `error` changes, never for a mere frame. */
   onChange: () => void
   /**
@@ -56,6 +58,7 @@ export class DeviceSession {
 
   readonly #options: SessionOptions
   #socket: WebSocket | null = null
+  #openTimeout: ReturnType<typeof setTimeout> | undefined
   /** What the panel shows, null until the first `FULL_FRAME` of the session. */
   #image: FullFrame | null = null
 
@@ -70,8 +73,8 @@ export class DeviceSession {
     try {
       hello = encodeDeviceHello({
         firmwareVersion: FIRMWARE_VERSION,
-        declaredWidth: DECLARED_GEOMETRY.width,
-        declaredHeight: DECLARED_GEOMETRY.height,
+        declaredWidth: this.#options.geometry.width,
+        declaredHeight: this.#options.geometry.height,
         panelType: PANEL_TYPE_HUB75,
         flags: FLAG_SIMULATED,
         token: this.#options.token,
@@ -85,6 +88,7 @@ export class DeviceSession {
 
     socket.binaryType = 'arraybuffer'
     socket.onopen = () => {
+      clearTimeout(this.#openTimeout)
       socket.send(hello)
       this.phase = 'handshake'
       this.#options.onChange()
@@ -97,6 +101,7 @@ export class DeviceSession {
       )
 
     this.#socket = socket
+    this.#openTimeout = setTimeout(() => this.#end({ kind: 'unreachable' }), OPEN_TIMEOUT_MS)
     this.phase = 'connecting'
     this.#options.onChange()
   }
@@ -151,7 +156,9 @@ export class DeviceSession {
    * a device, and a later change requires a new connection.
    */
   #applyConfig(config: DeviceConfig) {
-    if (config.width !== DECLARED_GEOMETRY.width || config.height !== DECLARED_GEOMETRY.height) {
+    const { geometry } = this.#options
+
+    if (config.width !== geometry.width || config.height !== geometry.height) {
       throw new RejectedMessage('geometry_mismatch')
     }
 
@@ -163,6 +170,8 @@ export class DeviceSession {
   /** The first cause wins: once detached, the socket's own `close` is ignored. */
   #end(error: SessionError | null) {
     const socket = this.#socket
+
+    clearTimeout(this.#openTimeout)
 
     if (socket) {
       socket.onopen = socket.onmessage = socket.onclose = null
