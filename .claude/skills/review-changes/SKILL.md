@@ -10,7 +10,7 @@ Les critères sont dans [CRITERIA.md](CRITERIA.md). Cette skill décrit la proc�
 ## 1. Cadrer
 
 - **Checkout** : il doit être sur la branche relue, car les tests, l'essai et les corrections s'y font. Si l'utilisateur désigne une autre branche ou une autre PR, s'y placer quand le checkout n'a aucun changement non commité ; sinon, ou si un autre worktree occupe déjà cette branche, lui demander où relire.
-- **Diff** : celui que l'utilisateur désigne, sinon la branche depuis sa base (`git diff <base>...HEAD`). S'il y a des changements non commités, en faire partie : `git diff $(git merge-base <base> HEAD)`, plus les fichiers non suivis de `git status`. Un diff vide arrête la relecture.
+- **Diff** : celui que l'utilisateur désigne, sinon la branche depuis sa base (`git diff <base>...HEAD`). S'il y a des changements non commités, en faire partie : `git diff $(git merge-base <base> HEAD)`, plus les fichiers non suivis de `git status`. Noter dès maintenant s'il y en avait : l'étape 4 en dépend. Un diff vide arrête la relecture.
 - **Base d'une PR empilée** : la branche de la PR du dessous. Si celle-ci a été fusionnée en squash et que la branche n'a pas été rebasée, prendre pour base le dernier commit de la PR du dessous.
 - **Références** : l'issue et ses critères, les specs et les ADR qu'elle cite, et l'intention de l'utilisateur quand il n'y a pas d'issue.
 - **Angles** : un seul relecteur généraliste pour un petit correctif (un seul sujet, ni spec ni migration) et pour un diff hors du tableau (CI, Docker, scripts, instructions des agents). Sinon un relecteur par angle qui a un objet dans ce diff.
@@ -37,7 +37,7 @@ En parallèle, en un seul passage. Sans outil de sous-agent, relire soi-même an
 - **qui lance les tests** : le relecteur « Spec et tests » (ou le généraliste) est le seul, car tous partagent la base `matrixled_test`. Inutile si seul du Markdown a changé ;
 - **le rendu** : 10 retours au plus, seulement ceux qui changent un comportement, une garantie ou une règle du projet. Pour chacun : gravité, `fichier:ligne`, scénario concret qui échoue, règle concernée. « Rien d'important » est une réponse valable.
 
-**Essai dans un navigateur**, quand le diff change une page : appliquer les migrations à la base de dev, démarrer `pnpm dev` s'il ne tourne pas déjà, et donner l'URL au relecteur « Interface » (ou au généraliste). Il crée son propre compte, car l'utilisateur peut tester en même temps, ouvre chaque page modifiée en largeur de téléphone et de bureau, et observe le chargement, les interactions et la console. S'il n'a pas de navigateur, la session fait cet essai elle-même.
+**Essai dans un navigateur**, quand le diff change une page : **avant de lancer les relecteurs**, appliquer les migrations à la base de dev puis reformater `database/schema.ts`, que la commande réécrit (`pnpm exec prettier --write database/schema.ts`), pour laisser le checkout tel qu'il était ; démarrer `pnpm dev` s'il ne tourne pas déjà, et donner l'URL au relecteur « Interface » (ou au généraliste). Il crée son propre compte, car l'utilisateur peut tester en même temps, ouvre chaque page modifiée en largeur de téléphone et de bureau, et observe le chargement, les interactions et la console. S'il n'a pas de navigateur, la session fait cet essai elle-même.
 
 **Essai sur la dalle**, quand le diff change le firmware : c'est l'utilisateur qui le fait. Lui donner la marche à suivre dans le compte rendu.
 
@@ -59,7 +59,7 @@ Corriger tout ce qui est « à corriger », avec un test qui échouait avant pou
 
 Des corrections confiées à un sous-agent partent avec un brief **ciblé** : chaque retour retenu avec son `fichier:ligne`, la correction attendue, et seulement les passages de doc qu'elle touche.
 
-Sur une PR dont tout est commité, commiter les corrections à part et les pousser. Dès qu'il y avait des changements non commités, PR ou non, ne rien commiter ni pousser, et noter les fichiers et les passages corrigés pour l'étape suivante.
+Sur une PR dont tout est commité, commiter les corrections à part et les pousser. Dès qu'il y avait des changements non commités au cadrage, PR ou non, ne rien commiter ni pousser, et noter les fichiers et les passages corrigés pour l'étape suivante.
 
 ## 5. Relire les corrections
 

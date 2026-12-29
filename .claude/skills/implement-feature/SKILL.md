@@ -47,6 +47,8 @@ Contrôler soi-même la « Definition of done » de `CLAUDE.md` ; le compte rend
 | `webapp/` | `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, avec PostgreSQL démarré par `docker compose up -d` à la racine |
 | Autre | celles de son job dans `.github/workflows/ci.yml` |
 
+Après un changement de route, de contrôleur ou de migration, régénérer aussi les fichiers commités, comme le font les étapes « up to date » de `.github/workflows/ci.yml` : `node ace codegen` pour `.adonisjs/`, `node ace migration:run` puis `pnpm exec prettier --write database/schema.ts` pour le schéma. La CI échoue s'ils ne sont pas à jour.
+
 Étape finie quand chaque critère de l'étape 1 a un test, ou une raison écrite de ne pas en avoir (critère à vérifier à la main).
 
 ## 5. Ouvrir la PR et la relire
@@ -55,4 +57,4 @@ Pousser et ouvrir la PR **en brouillon**, en anglais, avec le modèle `.github/p
 
 Rendre compte : le lien de la PR, le résultat de la relecture, et ce que l'utilisateur doit essayer à la main et comment.
 
-Une fois la PR fusionnée, proposer de fermer l'issue et de cocher sa case dans l'épopée.
+Le modèle de PR emploie `Closes #N` seulement si tous les critères sont couverts : le merge ferme alors l'issue. Une fois la PR fusionnée, proposer de cocher la case de l'épopée.

@@ -34,7 +34,7 @@ Le but est de trouver ce qui est faux ou manquant, pas de valider le travail.
 ## Protocole, renderer et firmware
 
 - Tout message reçu est contrôlé en taille et en géométrie avant d'être lu.
-- Un changement de protocole touche ensemble la spec, `protocol/vectors/` et chaque implémentation existante.
+- Un changement du protocole device touche ensemble `docs/PROTOCOL-DEVICE.md`, `protocol/vectors/` (dès que le premier codec existe) et chaque implémentation existante.
 - Rien dans le protocole device n'exige une capacité qu'un navigateur n'a pas.
 - Le renderer continue de servir ses devices quand la plateforme est injoignable.
 

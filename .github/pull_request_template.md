@@ -2,7 +2,7 @@
 
 ## Issue and spec
 
-- Issue: <!-- Closes #33 -->
+- Issue: <!-- "Closes #33" if every criterion is covered, "#33" otherwise, or "none" -->
 - Criteria covered: <!-- 33-1, 33-2; name those checked by hand -->
 - Spec and ADRs: <!-- docs/PROTOCOL-DEVICE.md, ADR-0011, or "none" -->
 
