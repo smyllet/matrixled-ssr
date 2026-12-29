@@ -90,6 +90,18 @@ Node 24.9 or later (`.nvmrc`; the control plane needs `shouldUpgradeCallback`), 
 A brand-new release therefore resolves to the previous one rather than failing — if a version you expect does
 not appear, check its publication date before assuming the lockfile is stale.
 
+## Definition of done
+
+Implementation follows the [implement-feature](.claude/skills/implement-feature/SKILL.md) skill, review follows
+[review-changes](.claude/skills/review-changes/SKILL.md). A change is done when:
+
+- every acceptance criterion it covers has a test whose title starts with the criterion's identifier: `33-2` is
+  the second criterion of issue #33, counted in the order of the issue. One that can only be checked by hand is
+  named in the pull request;
+- lint, format, typecheck and tests pass for every component it touches;
+- interface strings exist in `en` and `fr`;
+- specs, glossary, ADRs and issues match the code.
+
 ## Architecture
 
 ### Generated files you must not hand-edit

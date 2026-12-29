@@ -43,3 +43,4 @@ rouvre en refaisant toute l'analyse.
 | [0022](0022-notifications-dashboard-par-sse.md) | Notifications du dashboard en SSE, émises par un bus d'événements de domaine | Accepté |
 | [0023](0023-typecheck-du-frontend-par-vue-tsc.md) | Type-vérification du frontend par `vue-tsc`, sur le même programme que les sources du backend | Accepté |
 | [0024](0024-canal-de-controle-sur-le-serveur-http.md) | Canal de contrôle : `ws` sur le serveur HTTP d'Adonis, une connexion par renderer | Accepté |
+| [0025](0025-un-seul-depot.md) | Un seul dépôt pour la plateforme, le renderer et le firmware, vecteurs de test du protocole partagés | Accepté |
