@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "turbo dev",
+    "dev:lan": "NUXT_HOST=0.0.0.0 turbo dev",
     "build": "turbo build",
     "test": "turbo test",
     "lint": "turbo lint",

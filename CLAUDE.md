@@ -46,6 +46,7 @@ PostgreSQL from the `compose.yml` at the root, on `127.0.0.1:5433`, and is a pre
 cd webapp
 pnpm install
 pnpm dev          # backend (3333) + frontend (3000)
+pnpm dev:lan      # same, with the frontend open to the local network; the backend stays on localhost
 pnpm build
 pnpm lint
 pnpm typecheck
