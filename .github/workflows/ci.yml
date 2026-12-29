@@ -113,3 +113,37 @@ jobs:
       - run: go build ./...
         env:
           CGO_ENABLED: 0
+
+  firmware:
+    name: Firmware tests and build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: firmware
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # The platform, the toolchain and the framework, whose versions are exact in
+      # platformio.ini.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+
+      - run: pip install platformio==6.2.0
+
+      - run: pio test -e native
+
+      # settings.h is ignored by git: the example is what CI builds.
+      - name: pio run
+        run: |
+          cp include/settings.example.h include/settings.h
+          pio run
