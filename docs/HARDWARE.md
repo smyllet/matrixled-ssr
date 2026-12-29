@@ -60,6 +60,9 @@ Adafruit_Protomatter matrix(
 broche d'adresse (E) passe par un cavalier sur la carte — **à vérifier** sur la carte utilisée, la documentation
 Adafruit indiquant qu'il peut être relié à la broche 8 ou 16 du connecteur HUB75.
 
+Le dernier paramètre active le double tampon. Le firmware actuel le met à `true` : une frame n'apparaît qu'une
+fois entière.
+
 `bitDepth = 6` est un compromis entre profondeur de couleur et fréquence de rafraîchissement : Protomatter
 recompose l'image par modulation temporelle, et chaque bit supplémentaire coûte du temps de rafraîchissement.
 
@@ -84,10 +87,24 @@ relève environ 3,4 A en pratique sur une 64×32 et recommande 4 A.
 | 64×64 | 5 V 8 A |
 | 128×64 | 5 V 16 A |
 
+### Branchement
+
+| Élément | Alimentation |
+|---------|--------------|
+| Carte | USB-C du PC : alimentation, flash et journal série |
+| Dalle | Sa propre alimentation 5 V 4 A, sur son connecteur d'alimentation |
+
+La masse commune passe par le connecteur HUB75.
+
+**Ne pas relier la borne à vis 5V de la carte à la dalle quand celle-ci a sa propre alimentation.** Cette borne est
+une **sortie**, reliée directement au 5 V de l'USB : le fil rouge entre la carte et la dalle mettrait les deux
+alimentations en parallèle, au risque d'endommager le matériel. Adafruit déconseille d'alimenter la carte par
+ces bornes, et recommande de ne pas s'en servir du tout quand la dalle a son alimentation.
+
 ### Précautions
 
-- Ne jamais alimenter une dalle depuis le port USB d'un ordinateur : la limite est de 500 mA, soit un ordre de
-  grandeur sous le besoin.
+- Ne jamais alimenter une dalle depuis le port USB d'un ordinateur : la limite est de 500 mA à 1 A selon le port,
+  très en dessous du besoin.
 - Utiliser des conducteurs de section suffisante — AWG 18 ou plus gros au-delà de 5 A.
 - Alimenter la dalle et la carte depuis la même masse.
 
@@ -112,6 +129,41 @@ Le protocole plafonne à **65 536 pixels** par device, soit 256×256, du fait de
 
 En pratique, la limite utile vient bien avant : de la bande passante WiFi et de l'alimentation. Une 128×128
 demande 11,8 Mbit/s en flux complet permanent et une alimentation conséquente.
+
+## Bibliothèques du firmware
+
+Les versions, exactes, sont dans [`firmware/platformio.ini`](../firmware/platformio.ini).
+
+| Rôle | Choix | Écarté |
+|------|-------|--------|
+| Plateforme | `espressif32` 8.0.0 (Arduino 3.3, ESP-IDF 5) | 9.0.0, passée à ESP-IDF 6 : Protomatter 1.7.1 n'y compile pas |
+| Dalle | Adafruit Protomatter | ESP32-HUB75-MatrixPanel-DMA : son README déconseille la MatrixPortal S3 quand le WiFi est actif |
+| WebSocket | `links2004/WebSockets` | `ArduinoWebsockets` et `esp_websocket_client`, voir plus bas |
+| NeoPixel de statut | Adafruit NeoPixel | — |
+
+### Perte de couleur
+
+Le canevas de Protomatter est en **RGB565** : 5 bits pour le rouge et le bleu, 6 pour le vert, alors que le protocole
+en transporte 8. La luminosité s'applique donc sur les 8 bits, **avant** la réduction. L'inverse perdrait encore des
+niveaux. Une luminosité basse réduit quand même le nombre de teintes visibles : à 128, un canal rouge ou bleu
+n'a plus que 17 niveaux.
+
+### Client WebSocket
+
+`links2004/WebSockets` est maintenu, accepte les messages jusqu'à 15 Ko, active `TCP_NODELAY` et répond seul aux
+pings. Lu dans ses sources (2.7.3), il a trois limites :
+
+- `loop()` rend la main s'il n'y a rien à lire, mais attend la fin d'un message commencé, 5 s au plus. La connexion
+  TCP bloque aussi, 5 s au plus. La dalle reste affichée pendant ce temps ;
+- il ne réassemble pas les messages fragmentés. Le firmware ferme alors la connexion ;
+- il fait une allocation par message reçu.
+
+Écartés :
+
+- **`gilmaimon/ArduinoWebsockets`**, celui de la V1 : plus aucune version depuis juin 2024, et la charge utile est
+  copiée octet par octet dans une `String` ;
+- **`esp_websocket_client`** d'Espressif : maintenu, mais absent du framework Arduino précompilé. Il faudrait
+  construire aussi ESP-IDF, et réassembler les frames, qu'il livre par morceaux.
 
 ## Bibliothèques du firmware V1
 
@@ -157,5 +209,6 @@ HUB75 — deux technologies dont la documentation promettait à tort le support 
 
 - [Adafruit MatrixPortal S3 — Overview](https://learn.adafruit.com/adafruit-matrixportal-s3/overview)
 - [Adafruit MatrixPortal S3 — Pinouts](https://learn.adafruit.com/adafruit-matrixportal-s3/pinouts)
+- [Adafruit MatrixPortal S3 — USB Power](https://learn.adafruit.com/adafruit-matrixportal-s3/usb-power)
 - [RGB LED Matrix Basics — Power](https://learn.adafruit.com/32x16-32x32-rgb-led-matrix/powering)
 - Firmware V1 du projet : `git show c502659^:firmware/src/main.cpp`

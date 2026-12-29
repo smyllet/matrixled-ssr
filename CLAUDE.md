@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
 the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
 control plane, no `DELTA_FRAME` —, the simulator is a page that takes its address and token from local variables,
-and the firmware does not exist at all.
+and the firmware only displays `FULL_FRAME`, with its WiFi, renderer address and token compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -43,7 +43,8 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 ## Commands
 
 **There is no `package.json` at the repository root.** Each component has its own folder and its native tooling
-([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module.
+([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module, `firmware/` a
+PlatformIO project.
 `protocol/vectors/` holds the test vectors of the device protocol, shared by every implementation.
 
 ### Webapp
@@ -124,6 +125,21 @@ go vet ./...
 go test -race ./...
 CGO_ENABLED=0 go build ./...
 ```
+
+### Firmware
+
+From `firmware/`, with the PlatformIO CLI. The tests run on the computer and need a C++ compiler, not a board. The
+`firmware` job of the CI runs the first three; `firmware/README.md` covers flashing, the serial monitor and wiring.
+
+```bash
+pio test -e native                                    # lib/device_core; one suite: -f test_codec
+cp include/settings.example.h include/settings.h      # ignored by git: WiFi, renderer address, token
+pio run                                               # builds the firmware
+pio run -t upload && pio device monitor               # needs the board
+```
+
+Whatever can be decided without the board goes in `lib/device_core`, which includes no Arduino header; `src/` is a
+thin adapter that no test covers. `include/settings.h` holds secrets: never print them to the serial log.
 
 ## Definition of done
 
