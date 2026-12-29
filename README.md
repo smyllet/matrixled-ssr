@@ -42,7 +42,7 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Canal de contrôle renderer ↔ Adonis | Partiel : connexion, présence, `renderer.hello` et `sync.full`. Ni `device.status`, ni `renderer.metrics`, ni négociation de capacités |
 | Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
-| Renderer Go | Minimal : une scène animée codée en dur, un seul device dont le token vient de la configuration locale. Ni plan de contrôle, ni `DELTA_FRAME` |
+| Renderer Go | Partiel : sert les devices que la plateforme lui assigne, toute scène affichant la même mire. Ni persistance du registre, ni remontée d'état, ni `DELTA_FRAME` |
 | Firmware | Minimal : affiche les frames sur la dalle, WiFi, adresse du renderer et token venant de la configuration locale. Ni bootstrap, ni `STATUS_UPDATE` |
 | Simulateur | Minimal : une page qui affiche les frames, adresse et token venant de la configuration locale. Ni choix du device, ni `STATUS_UPDATE` |
 
@@ -105,7 +105,7 @@ le dashboard la relaie.
 La suite de tests vise une base dédiée, `matrixled_test`, créée par `compose.yml` au premier démarrage. Si elle
 manque — volume créé avant l'ajout du script d'initialisation — la recréer avec `docker compose down -v && docker compose up -d`.
 
-Le renderer se lance à part, sans la plateforme : voir [renderer/README.md](renderer/README.md).
+Le renderer se lance à part, une fois la plateforme démarrée : voir [renderer/README.md](renderer/README.md).
 Pour voir son image dans le dashboard, voir le [simulateur](docs/SIMULATOR.md#lancer-le-renderer-et-le-simulateur) ;
 sur une vraie dalle, voir [firmware/README.md](firmware/README.md).
 

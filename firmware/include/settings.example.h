@@ -10,5 +10,5 @@
 #define RENDERER_HOST "192.168.1.10"
 #define RENDERER_PORT 8889
 
-// Same value as RENDERER_DEVICE_TOKEN on the renderer.
-#define DEVICE_TOKEN "mxd_dev"
+// The token of a 64x32 device created in the dashboard, which shows it only once.
+#define DEVICE_TOKEN "mxd_<prefix>_<secret>"

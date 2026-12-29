@@ -6,9 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
-the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
-control plane, no `DELTA_FRAME` —, the simulator is a page that takes its address and token from local variables,
-and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi, renderer address and token compiled in.
+the Go renderer shows the same test pattern for every scene, keeps the registry it receives from the platform in
+memory only, and sends neither `DELTA_FRAME` nor any status, the simulator is a page that takes its address and token
+from local variables, and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi, renderer address and
+token compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -116,11 +117,12 @@ pnpm exec vitest run codec      # files matching a pattern
 
 ### Renderer
 
-From `renderer/`, with the Go version of `go.mod`. It needs neither PostgreSQL nor the webapp. The `renderer` job
-of the CI runs the last four; `renderer/README.md` lists the environment variables.
+From `renderer/`, with the Go version of `go.mod`. Its tests need neither PostgreSQL nor the webapp;
+running it needs the platform, and the token declared as `PLATFORM_RENDERER_TOKEN` in the `.env` of the backend. The
+`renderer` job of the CI runs the last four; `renderer/README.md` lists the environment variables.
 
 ```bash
-RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer   # listens on 127.0.0.1:8889
+RENDERER_PLATFORM_URL=http://localhost:3333 RENDERER_TOKEN=mxr_... go run ./cmd/renderer   # listens on 127.0.0.1:8889
 gofmt -l .                                            # lists the files to format, prints nothing when clean
 go vet ./...
 go test -race ./...
