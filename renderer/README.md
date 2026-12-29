@@ -6,7 +6,8 @@ affichent.
 
 Il est **incomplet** : toute scène affiche la même mire animée, à sa géométrie et à sa cadence, quel que soit son
 contenu. Il n'envoie que des `FULL_FRAME`, ne remonte ni état ni métriques, et ne garde le registre qu'en mémoire :
-redémarré pendant une panne de la plateforme, il ne sert rien avant de l'avoir jointe.
+redémarré pendant une panne de la plateforme, il ne sert rien avant de l'avoir jointe. Il ignore aussi `offline_grace` :
+pendant une panne, un device supprimé ou dont le token a été renouvelé reste servi sans limite de durée.
 
 ## Lancer
 
