@@ -390,5 +390,6 @@ Une implémentation conforme doit :
 
 Le [simulateur](SIMULATOR.md) fait office d'implémentation de référence.
 
-Les implémentations partageront des vecteurs de test, dans `protocol/vectors/`
-([ADR-0025](adr/0025-un-seul-depot.md)). Ils arrivent avec le premier codec.
+Les implémentations partagent des vecteurs de test, dans [`protocol/vectors/`](../protocol/vectors/README.md)
+([ADR-0025](adr/0025-un-seul-depot.md)). Ils couvrent `DEVICE_HELLO`, `CONFIG`, `FULL_FRAME` et `ERROR`, rejets
+compris ; `DELTA_FRAME` et `STATUS_UPDATE` recevront les leurs avec leur premier codec.

@@ -5,8 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Read the specs first
 
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
-partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model
-exists, but the Go renderer, the binary device protocol and the firmware do not exist at all.
+partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
+the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
+control plane, no `DELTA_FRAME` — and neither the simulator nor the firmware exists at all.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -40,9 +41,14 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 
 ## Commands
 
-**There is no `package.json` at the repository root.** Everything lives under `webapp/`, a pnpm + Turbo
-workspace. Run every command from `webapp/` — the only exception is `docker compose up -d`, which starts
-PostgreSQL from the `compose.yml` at the root, on `127.0.0.1:5433`, and is a prerequisite to everything below.
+**There is no `package.json` at the repository root.** Each component has its own folder and its native tooling
+([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module.
+`protocol/vectors/` holds the test vectors of the device protocol, shared by every implementation.
+
+### Webapp
+
+Run every command from `webapp/` — the only exception is `docker compose up -d`, which starts PostgreSQL from the
+`compose.yml` at the root, on `127.0.0.1:5433`, and is a prerequisite to everything in this section.
 
 ```bash
 cd webapp
@@ -61,7 +67,7 @@ pnpm format:check  # reports, exits 1 — this is what CI runs
 The frontend's `typecheck` runs `nuxt typecheck` (vue-tsc), which checks `.vue` templates as well as scripts —
 that is what makes the end-to-end type safety below an actual check rather than a promise. It compiles the
 backend sources the Tuyau registry pulls in, so it is a second, stricter reading of part of the backend too.
-`.github/workflows/ci.yml` runs these four commands on every pull request, and fails when a committed generated
+The `check` job of `.github/workflows/ci.yml` runs these four commands on every pull request, and fails when a committed generated
 file (see below) is out of date. A green CI does not say the Nuxt app
 *works* — there is no frontend test suite — but it does say it compiles.
 
@@ -92,6 +98,19 @@ Node 24.9 or later (`.nvmrc`; the control plane needs `shouldUpgradeCallback`), 
 `minimumReleaseAge` in `pnpm-workspace.yaml` holds installs back to versions published at least three days ago.
 A brand-new release therefore resolves to the previous one rather than failing — if a version you expect does
 not appear, check its publication date before assuming the lockfile is stale.
+
+### Renderer
+
+From `renderer/`, with the Go version of `go.mod`. It needs neither PostgreSQL nor the webapp. The `renderer` job
+of the CI runs the last four; `renderer/README.md` lists the environment variables.
+
+```bash
+RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer   # listens on 127.0.0.1:8889
+gofmt -l .                                            # lists the files to format, prints nothing when clean
+go vet ./...
+go test -race ./...
+CGO_ENABLED=0 go build ./...
+```
 
 ## Definition of done
 
