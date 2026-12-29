@@ -92,6 +92,12 @@ Device                                              Renderer
 **En cas d'échec**, le renderer envoie un `0x06 ERROR` puis ferme la connexion. Il ne laisse jamais une
 connexion non authentifiée ouverte.
 
+Le code de fermeture WebSocket est `1008` après un `ERROR`, et `1001` quand le renderer s'arrête, sans `ERROR`. Le
+motif qui fait foi est celui de l'`ERROR`.
+
+Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`. Tout autre message, ou un message
+de plus de 1 024 octets, est refusé avec `ERROR 0x01`.
+
 ### Authentification
 
 La connexion s'ouvre **sans credential** : l'API WebSocket des navigateurs ne permet pas de définir d'en-tête
@@ -101,7 +107,8 @@ HTTP, et le simulateur doit parler exactement le même protocole que le matérie
 Le device envoie donc son token dans le premier message binaire. Le renderer :
 
 - démarre un **délai d'authentification de 5 secondes** à l'ouverture de la socket ;
-- ferme la connexion avec `ERROR 0x05` si le premier message n'est pas un `DEVICE_HELLO` valide dans ce délai ;
+- ferme la connexion avec `ERROR 0x05` si aucun message n'est arrivé dans ce délai ;
+- ferme aussitôt avec `ERROR 0x01` si le premier message n'est pas un `DEVICE_HELLO` bien formé ;
 - ferme avec `ERROR 0x04` si l'empreinte du token ne correspond à aucun device qui lui est assigné.
 
 Le renderer ne détient que des **empreintes** de tokens, jamais les tokens en clair
@@ -111,6 +118,9 @@ Le renderer ne détient que des **empreintes** de tokens, jamais les tokens en c
 
 `DEVICE_HELLO` porte `protocol_version`. Le renderer refuse avec `ERROR 0x06` toute version majeure qu'il ne
 sait pas parler. La version retenue est renvoyée dans `CONFIG`.
+
+La version se contrôle **avant la taille** : une autre version peut avoir une autre disposition, et doit être
+refusée comme telle plutôt que comme un message malformé.
 
 ### Contrôle de géométrie
 
@@ -384,6 +394,7 @@ Une implémentation conforme doit :
 
 - rejeter tout message dont la taille ne correspond pas à la formule de son type ;
 - rejeter toute frame dont la géométrie diffère de celle négociée dans `CONFIG` ;
+- rejeter un `CONFIG` dont `target_fps` sort de 1 à 60, et un `ERROR` de code `0x00` ;
 - traiter `wifi_rssi` comme une valeur **signée** ;
 - lire toutes les valeurs multi-octets en **little-endian** ;
 - n'exiger aucun en-tête HTTP personnalisé à l'ouverture de la connexion.
