@@ -9,13 +9,12 @@ les frames reçues sur un canvas.
 
 ## État actuel
 
-La page `/simulator` du dashboard se connecte à un renderer, envoie `DEVICE_HELLO` et affiche les `FULL_FRAME`
-reçues, avec la phase de la connexion, la géométrie, la luminosité, la cadence, les FPS reçues, la dernière séquence
-et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se déclare toujours en 64×32.
+La page `/simulator` du dashboard se connecte à un renderer, envoie `DEVICE_HELLO` et affiche les frames
+reçues, `FULL_FRAME` et `DELTA_FRAME`, avec la phase de la connexion, la géométrie, la luminosité, la cadence, les FPS
+reçues, la dernière séquence et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se déclare toujours en 64×32.
 
-Elle ne fait pas encore le reste de cette spec : choix du device, bootstrap et rotation du credential, `DELTA_FRAME`,
-`STATUS_UPDATE`, octets reçus et journal des messages. Elle ne se reconnecte pas seule, et une `DELTA_FRAME` termine la
-session avec une erreur.
+Elle ne fait pas encore le reste de cette spec : choix du device, bootstrap et rotation du credential,
+`STATUS_UPDATE`, octets reçus et journal des messages. Elle ne se reconnecte pas seule.
 
 L'adresse et le token viennent de deux variables, `NUXT_PUBLIC_SIMULATOR_RENDERER_URL` et
 `NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN`. C'est provisoire, jusqu'à la rotation décrite

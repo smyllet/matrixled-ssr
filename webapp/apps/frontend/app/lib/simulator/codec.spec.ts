@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import configVectors from '../../../../../../protocol/vectors/config.json'
+import deltaVectors from '../../../../../../protocol/vectors/delta_frame.json'
 import helloVectors from '../../../../../../protocol/vectors/device_hello.json'
 import errorVectors from '../../../../../../protocol/vectors/error.json'
 import frameVectors from '../../../../../../protocol/vectors/full_frame.json'
+import type { DeltaFrame, Geometry } from './codec'
 import {
   PROTOCOL_VERSION,
   RejectedMessage,
   decodeConfig,
+  decodeDeltaFrame,
   decodeError,
   decodeFullFrame,
   encodeDeviceHello,
@@ -24,14 +27,20 @@ interface Vector<Fields> {
 /** Runs every vector of a file through its decoder, accepted and rejected alike. */
 function checkDecoder<Fields, V extends Vector<Fields>>(
   file: { message: string; vectors: unknown },
-  decode: (bytes: Uint8Array, vector: V) => Fields
+  decode: (bytes: Uint8Array, vector: V) => Fields,
+  criterion = '81-1'
 ) {
   describe(file.message, () => {
-    it.each(file.vectors as V[])(`81-1 decodes or rejects ${file.message}: $name`, (vector) => {
-      const outcome = attempt(() => decode(fromHex(vector.hex), vector))
+    it.each(file.vectors as V[])(
+      `${criterion} decodes or rejects ${file.message}: $name`,
+      (vector) => {
+        const outcome = attempt(() => decode(fromHex(vector.hex), vector))
 
-      expect(outcome).toEqual(vector.reject ? { reject: vector.reject } : { fields: vector.fields })
-    })
+        expect(outcome).toEqual(
+          vector.reject ? { reject: vector.reject } : { fields: vector.fields }
+        )
+      }
+    )
   })
 }
 
@@ -73,7 +82,7 @@ interface FrameFields {
   pixels: number[][][]
 }
 
-checkDecoder<FrameFields, Vector<FrameFields> & { negotiated: { width: number; height: number } }>(
+checkDecoder<FrameFields, Vector<FrameFields> & { negotiated: Geometry }>(
   frameVectors,
   (bytes, { negotiated }) => {
     const { sequence, width, height, pixels } = decodeFullFrame(bytes, negotiated)
@@ -91,6 +100,23 @@ checkDecoder<FrameFields, Vector<FrameFields> & { negotiated: { width: number; h
     }
   }
 )
+
+checkDecoder<DeltaFrame, Vector<DeltaFrame> & { negotiated: Geometry }>(
+  deltaVectors,
+  (bytes, { negotiated }) => decodeDeltaFrame(bytes, negotiated),
+  '49-1'
+)
+
+describe('DELTA_FRAME', () => {
+  it('49-2 reads the sequence, the count and the pixel index in little-endian', () => {
+    const bytes = fromHex('04' + '04030201' + '0100' + '0201ff0080')
+
+    expect(decodeDeltaFrame(bytes, { width: 64, height: 32 })).toEqual({
+      sequence: 0x01020304,
+      entries: [{ index: 0x0102, r: 255, g: 0, b: 128 }],
+    })
+  })
+})
 
 checkDecoder<{ code: number; message: string }, Vector<{ code: number; message: string }>>(
   errorVectors,

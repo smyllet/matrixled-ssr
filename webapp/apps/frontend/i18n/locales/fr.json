@@ -145,7 +145,7 @@
             "wrong_size": "La taille du message ne correspond pas à son type.",
             "wrong_type": "Le message n'est pas binaire.",
             "unsupported_version": "La version de protocole retenue n'est pas supportée.",
-            "geometry_mismatch": "La géométrie reçue n'est pas celle attendue.",
+            "geometry_mismatch": "La géométrie reçue, ou la position d'un pixel, ne correspond pas à la dalle.",
             "invalid_value": "Le message contient une valeur interdite.",
             "unexpected_message": "Ce type de message est inconnu, ou n'était pas attendu à ce moment."
           }

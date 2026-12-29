@@ -43,8 +43,8 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
 | Renderer Go | Minimal : une scène animée codée en dur, un seul device dont le token vient de la configuration locale. Ni plan de contrôle, ni `DELTA_FRAME` |
-| Firmware | Minimal : affiche les `FULL_FRAME` sur la dalle, WiFi, adresse du renderer et token venant de la configuration locale. Ni bootstrap, ni `DELTA_FRAME`, ni `STATUS_UPDATE` |
-| Simulateur | Minimal : une page qui affiche les `FULL_FRAME`, adresse et token venant de la configuration locale. Ni choix du device, ni `STATUS_UPDATE` |
+| Firmware | Minimal : affiche les frames sur la dalle, WiFi, adresse du renderer et token venant de la configuration locale. Ni bootstrap, ni `STATUS_UPDATE` |
+| Simulateur | Minimal : une page qui affiche les frames, adresse et token venant de la configuration locale. Ni choix du device, ni `STATUS_UPDATE` |
 
 Le code est en retard sur les specs : celles-ci décrivent la cible. L'écart se lit dans les
 [issues](https://github.com/smyllet/matrixled-ssr/issues), et dans les notes « État actuel » des specs concernées.

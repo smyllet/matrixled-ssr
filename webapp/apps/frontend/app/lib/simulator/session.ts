@@ -5,6 +5,7 @@ import {
   PANEL_TYPE_HUB75,
   RejectedMessage,
   decodeConfig,
+  decodeDeltaFrame,
   decodeError,
   decodeFullFrame,
   encodeDeviceHello,
@@ -35,6 +36,10 @@ export interface SessionOptions {
   token: string
   /** Called when `phase`, `config` or `error` changes, never for a mere frame. */
   onChange: () => void
+  /**
+   * Called after each frame, full or delta, with the whole image. The next delta
+   * writes to the same `pixels`: copy them to keep them.
+   */
   onFrame: (frame: FullFrame) => void
 }
 
@@ -51,6 +56,8 @@ export class DeviceSession {
 
   readonly #options: SessionOptions
   #socket: WebSocket | null = null
+  /** What the panel shows, null until the first `FULL_FRAME` of the session. */
+  #image: FullFrame | null = null
 
   constructor(options: SessionOptions) {
     this.#options = options
@@ -117,16 +124,25 @@ export class DeviceSession {
     } else if (type === MESSAGE_TYPE.CONFIG) {
       this.#applyConfig(decodeConfig(bytes))
     } else if (type === MESSAGE_TYPE.FULL_FRAME && this.config) {
-      const frame = decodeFullFrame(bytes, this.config)
+      this.#show(decodeFullFrame(bytes, this.config))
+    } else if (type === MESSAGE_TYPE.DELTA_FRAME && this.config && this.#image) {
+      const { sequence, entries } = decodeDeltaFrame(bytes, this.config)
+      const { pixels } = this.#image
 
-      this.lastSequence = frame.sequence
-      this.framesReceived++
-      this.#options.onFrame(frame)
+      for (const { index, r, g, b } of entries) pixels.set([r, g, b], index * 3)
+      this.#show({ ...this.#image, sequence })
     } else if (type === undefined) {
       throw new RejectedMessage('wrong_size')
     } else {
       this.#end({ kind: 'invalidMessage', reason: 'unexpected_message' })
     }
+  }
+
+  #show(image: FullFrame) {
+    this.#image = image
+    this.lastSequence = image.sequence
+    this.framesReceived++
+    this.#options.onFrame(image)
   }
 
   /**
