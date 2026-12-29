@@ -115,8 +115,9 @@ Un token n'est affiché qu'une fois, à l'appairage, et seule son empreinte est 
 ressaisir reviendrait à demander à l'utilisateur d'avoir archivé à la main le credential d'une page de debug
 qu'il ouvre depuis une session déjà authentifiée.
 
-Le dashboard **fait donc tourner le credential** du device simulateur à l'ouverture, et remet le secret frais à
-la page ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)) :
+Le dashboard **fait donc tourner le credential** du device simulateur au clic sur « Connecter » — pas à
+l'affichage de la page — et remet le secret frais à la page
+([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)) :
 
 1. `POST /api/v1/devices/:id/credential` — refusé si le device n'appartient pas à l'utilisateur, et refusé aussi
    si son renderer est hors ligne : le secret frais ne pourrait pas l'atteindre, et l'ancien serait détruit pour
@@ -127,8 +128,11 @@ la page ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)) :
 Le secret reste **en mémoire** dans l'onglet, jamais en `localStorage` : un nouveau est à un clic, le persister
 n'apporterait qu'une exposition.
 
-Deux effets à connaître. Ouvrir le simulateur **invalide l'onglet précédent** sur ce device, dont le token vient
-de mourir. Et le `token_prefix` change à chaque ouverture : il n'identifie donc pas ce device dans les journaux,
+La page ne demande qu'une rotation à la fois : la suivante attend la fin de la précédente, même annulée par
+« Déconnecter ». Sinon la plateforme pourrait les enregistrer dans le désordre et laisser la page avec un token mort.
+
+Deux effets à connaître. Cliquer sur « Connecter » **invalide l'onglet précédent** sur ce device, dont le token
+vient de mourir. Et le `token_prefix` change à chaque clic : il n'identifie donc pas ce device dans les journaux,
 c'est l'`id` qui le fait.
 
 Si le renderer n'a pas encore appliqué la rotation quand la page se présente, le handshake échoue en
@@ -139,7 +143,7 @@ n'est jamais réessayée : le renderer connaissait le token.
 ## Attendus fonctionnels
 
 - Sélection d'un device `kind = simulator` parmi ceux de l'utilisateur. **Aucun token à saisir** : il est
-  obtenu par rotation à l'ouverture.
+  obtenu par rotation au clic sur « Connecter ».
 - Connexion, affichage de la phase de handshake et des erreurs reçues.
 - Rendu des frames sur un canvas, avec zoom — un pixel de dalle occupe plusieurs pixels d'écran.
 - Affichage des compteurs : FPS reçues, dernière séquence, part de `FULL` et de `DELTA`, octets reçus.
