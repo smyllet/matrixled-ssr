@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { PROTOCOL_MAXIMUM_PIXELS } from '@matrixled-ssr/backend/constants/protocol'
-import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 
@@ -26,9 +25,9 @@ const formSchema = computed(() =>
     z
       .object({
         name: z.string().min(3).max(100),
-        width: z.coerce.number().int().min(1),
-        height: z.coerce.number().int().min(1),
-        targetFps: z.coerce.number().int().min(1).max(60),
+        width: z.coerce.number<number>().int().min(1),
+        height: z.coerce.number<number>().int().min(1),
+        targetFps: z.coerce.number<number>().int().min(1).max(60),
       })
       .refine((values) => values.width * values.height <= PROTOCOL_MAXIMUM_PIXELS, {
         message: t('sheets.editScene.validation.geometry', { max: PROTOCOL_MAXIMUM_PIXELS }),

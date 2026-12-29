@@ -108,6 +108,7 @@
     "max": "Le champ doit contenir au plus {max} caractères",
     "email": "Le champ doit être un email valide",
     "number": "Saisissez un nombre",
+    "integer": "Saisissez un nombre entier",
     "minNumber": "La valeur doit être au moins {min}",
     "maxNumber": "La valeur doit être au plus {max}"
   },

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { AlertCircleIcon } from 'lucide-vue-next'
-import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 

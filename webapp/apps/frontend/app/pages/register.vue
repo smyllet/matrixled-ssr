@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Route } from '@tuyau/core/types'
-import { toTypedSchema } from '@vee-validate/zod'
 import { AlertCircleIcon, CheckCircle2Icon } from 'lucide-vue-next'
 import { useForm } from 'vee-validate'
 import z from 'zod'
@@ -20,7 +19,7 @@ const formSchema = computed(() =>
     z
       .object({
         fullName: z.string().min(3).max(100),
-        email: z.string().email().max(254),
+        email: z.email().max(254),
         password: z.string().min(8),
         passwordConfirmation: z.string(),
       })

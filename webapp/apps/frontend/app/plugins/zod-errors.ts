@@ -3,43 +3,52 @@ import z from 'zod'
 export default defineNuxtPlugin(() => {
   const { $i18n } = useNuxtApp()
 
-  z.setErrorMap((issue, ctx) => {
-    if (issue.code === z.ZodIssueCode.invalid_type) {
-      if (issue.received === 'undefined') {
-        return { message: $i18n.t('validation.required') }
+  z.config({
+    /**
+     * Only consulted for an issue whose schema carries no message of its own;
+     * returning nothing falls back on Zod's default message.
+     */
+    customError: (issue) => {
+      if (issue.code === 'invalid_type' || issue.code === 'invalid_value') {
+        if (issue.input === undefined) {
+          return $i18n.t('validation.required')
+        }
+      }
+
+      if (issue.code === 'invalid_type') {
+        /**
+         * What a field that holds no number produces: `z.coerce.number()` turns
+         * it into `NaN`, which never reports as missing, and an oversized one into
+         * `Infinity`.
+         */
+        if (typeof issue.input === 'number' && !Number.isFinite(issue.input)) {
+          return $i18n.t('validation.number')
+        }
+
+        if (issue.expected === 'int') {
+          return $i18n.t('validation.integer')
+        }
       }
 
       /**
-       * What an emptied number field produces: `z.coerce.number()` turns `''`
-       * into `NaN`, which is a number by type and so never reports as missing.
+       * The bounds read differently on a length and on a value: "at least 1
+       * characters" under a width field is simply wrong.
        */
-      if (issue.received === 'nan') {
-        return { message: $i18n.t('validation.number') }
+      if (issue.code === 'too_small') {
+        const key = issue.origin === 'string' ? 'validation.min' : 'validation.minNumber'
+
+        return $i18n.t(key, { min: String(issue.minimum) })
       }
-    }
 
-    /**
-     * The bounds read differently on a length and on a value: "at least 1
-     * characters" under a width field is simply wrong.
-     */
-    if (issue.code === z.ZodIssueCode.too_small) {
-      const key = issue.type === 'number' ? 'validation.minNumber' : 'validation.min'
+      if (issue.code === 'too_big') {
+        const key = issue.origin === 'string' ? 'validation.max' : 'validation.maxNumber'
 
-      return { message: $i18n.t(key, { min: issue.minimum }) }
-    }
-
-    if (issue.code === z.ZodIssueCode.too_big) {
-      const key = issue.type === 'number' ? 'validation.maxNumber' : 'validation.max'
-
-      return { message: $i18n.t(key, { max: issue.maximum }) }
-    }
-
-    if (issue.code === z.ZodIssueCode.invalid_string) {
-      if (issue.validation === 'email') {
-        return { message: $i18n.t('validation.email') }
+        return $i18n.t(key, { max: String(issue.maximum) })
       }
-    }
 
-    return { message: ctx.defaultError }
+      if (issue.code === 'invalid_format' && issue.format === 'email') {
+        return $i18n.t('validation.email')
+      }
+    },
   })
 })
