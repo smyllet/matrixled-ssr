@@ -112,7 +112,8 @@ Trois limites sont propres au firmware, la spec ne les fixe pas : 15 s pour obte
    droite.
 2. **Scène du renderer** : un F orange qui traverse la dalle, à l'endroit, comme décrit dans
    [son README](../renderer/README.md#ce-que-la-scène-doit-montrer). Elle est affichée à la luminosité de `CONFIG`,
-   128 sur 255.
+   128 sur 255. Le dégradé du fond, très sombre, n'a plus que deux niveaux par couleur sur la dalle : il apparaît en
+   quatre blocs, noir, rouge, bleu et violet. Voir [HARDWARE.md](../docs/HARDWARE.md#perte-de-couleur).
 3. **Perte du renderer** : l'arrêter par `Ctrl+C`. L'image se fige, le pixel passe à l'orange et les délais
    s'allongent dans le journal. Le relancer : l'affichage reprend sans RESET.
 4. **Perte du WiFi** : couper le point d'accès, puis le rétablir. Même résultat.
