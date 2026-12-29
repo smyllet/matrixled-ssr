@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -24,7 +27,7 @@ jobs:
           POSTGRES_PASSWORD: matrixled
           POSTGRES_DB: matrixled_test
         ports:
-          - 5432:5432
+          - 5433:5432
         options: >-
           --health-cmd "pg_isready -U matrixled -d matrixled_test"
           --health-interval 5s
@@ -36,21 +39,31 @@ jobs:
         working-directory: webapp
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Action inputs are resolved from the repository root, not from
       # `defaults.run.working-directory`: hence the explicit paths below.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: webapp/package.json
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: webapp/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+
+      # NODE_ENV=test loads .env.test, the only environment file committed.
+      - name: Generated files in .adonisjs/ are up to date
+        working-directory: webapp/apps/backend
+        run: |
+          NODE_ENV=test node ace codegen
+          git diff --exit-code -- .adonisjs
+          test -z "$(git status --porcelain -- .adonisjs)"
 
       - run: pnpm lint
 
@@ -59,3 +72,12 @@ jobs:
       - run: pnpm typecheck
 
       - run: pnpm test
+
+      # After the tests, which leave the database empty: every migration runs.
+      # The committed file is formatted, the generator's output is not.
+      - name: database/schema.ts is up to date
+        working-directory: webapp/apps/backend
+        run: |
+          NODE_ENV=test node ace migration:run
+          pnpm exec prettier --write database/schema.ts
+          git diff --exit-code -- database/schema.ts

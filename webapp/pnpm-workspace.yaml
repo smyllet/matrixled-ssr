@@ -5,3 +5,13 @@ packages:
 # is usually spotted and unpublished within hours; installing nothing younger
 # than that is what keeps a poisoned version out of the lockfile.
 minimumReleaseAge: 4320
+
+# Majors that fix published advisories, forced on build-time packages whose
+# latest release still asks for the previous one. Drop an entry as soon as its
+# parent accepts the fixed version.
+overrides:
+  # The fix exists in tar 8 only, whose API breaks `node-pre-gyp install` and
+  # `package`. Nothing runs them here: the only parent, @vercel/nft, just locates
+  # prebuilt binaries. Remove this if a native addon ever needs node-pre-gyp.
+  '@mapbox/node-pre-gyp>tar': ^8.1.12
+  'readdir-glob@3>minimatch': ^11.0.8

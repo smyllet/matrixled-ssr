@@ -9,6 +9,11 @@
 Ce document spécifie le canal entre un **renderer** et **AdonisJS** : configuration et registre dans un sens,
 état dans l'autre.
 
+> **État actuel.** Seule la section [Forme du canal](#forme-du-canal) est implémentée : connexion,
+> authentification, présence et fermeture (#26). Aucun message ne circule encore : l'enveloppe, le catalogue et la
+> resynchronisation arrivent avec #27, la validation de ce que déclare un renderer avec #28, la négociation de
+> capacités avec #29.
+
 ## Forme du canal
 
 **Le renderer compose vers Adonis**, en WSS, et maintient la connexion ouverte. Jamais l'inverse : un renderer
@@ -260,10 +265,9 @@ Adonis émet cet événement **avant** de rendre le secret à son demandeur, et 
 est hors ligne : un secret que le renderer ne peut pas apprendre ne servirait qu'à détruire le précédent.
 
 > **État actuel.** La route `POST /api/v1/devices/:id/credential` existe et émet l'événement de domaine
-> `device.credential_rotated` avant de répondre, mais le plan de contrôle n'existe pas encore : rien ne le relaie
-> au renderer, et le refus hors ligne n'est pas appliqué. `renderers.status` reflète désormais la connexion de
-> contrôle (#26), mais un événement ne peut pas être relayé tant que le catalogue n'existe pas. Les deux arrivent
-> avec #66, après #27.
+> `device.credential_rotated` avant de répondre, mais rien ne le relaie au renderer tant que le catalogue
+> n'existe pas (#27), et le refus hors ligne n'est pas appliqué, bien que `renderers.status` reflète la connexion
+> de contrôle (#26). Les deux arrivent avec #66.
 
 ### `scene.updated`
 
