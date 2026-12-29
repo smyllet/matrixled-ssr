@@ -1,5 +1,3 @@
-import type { Subscription } from '@adonisjs/transmit-client'
-
 /**
  * The only envelope version this client understands. As on the control plane,
  * a message carrying an unknown major version is ignored and logged, never
@@ -53,13 +51,14 @@ function isDashboardEvent(message: unknown): message is DashboardEvent {
  *   ownerless renderer that `getVisibleRenderers` hands to everyone.
  *
  * Meant to be called once, from the authenticated layout: its unmount disposes
- * the scope, which deletes the subscriptions.
+ * the scope, which closes the stream. The server drops the subscriptions of a
+ * closed stream, so there is nothing to unsubscribe from.
  */
 export function useDashboardEvents() {
-  const { $transmit } = useNuxtApp()
+  const { transmit, connected } = useDashboardConnection()
   const { data: user } = useCurrentUser()
 
-  const subscriptions = new Map<string, Subscription>()
+  const subscribed = new Set<string>()
 
   async function refreshFor(message: unknown) {
     if (!isDashboardEvent(message)) {
@@ -76,36 +75,30 @@ export function useDashboardEvents() {
     await refreshNuxtData(key)
   }
 
-  async function subscribe(channel: string) {
-    if (subscriptions.has(channel)) {
-      return
+  function subscribe(channel: string) {
+    const subscription = transmit.subscription(channel)
+
+    if (!subscribed.has(channel)) {
+      subscribed.add(channel)
+      subscription.onMessage<unknown>(refreshFor)
     }
 
-    const subscription = $transmit.subscription(channel)
-    subscriptions.set(channel, subscription)
-
-    subscription.onMessage<unknown>(refreshFor)
-
-    await subscription.create()
+    void subscription.create()
   }
 
-  onScopeDispose(() => {
-    for (const subscription of subscriptions.values()) {
-      void subscription.delete()
+  /**
+   * Only once connected: on a stream that is not, `create()` polls every 100 ms
+   * until it is — forever, if the stream was refused or closed meanwhile.
+   */
+  watch(connected, (isConnected) => {
+    if (isConnected) {
+      subscribe('platform')
     }
-
-    subscriptions.clear()
   })
 
-  void subscribe('platform')
-
-  watch(
-    () => user.value?.id,
-    (id) => {
-      if (id) {
-        void subscribe(`users/${id}`)
-      }
-    },
-    { immediate: true }
-  )
+  watch([connected, () => user.value?.id], ([isConnected, id]) => {
+    if (isConnected && id) {
+      subscribe(`users/${id}`)
+    }
+  })
 }

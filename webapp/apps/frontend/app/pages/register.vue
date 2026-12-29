@@ -139,9 +139,9 @@ const onSubmit = form.handleSubmit(async (values) => {
         <UiButton
           type="submit"
           class="w-full"
-          :disabled="!form.meta.value.valid || form.meta.value.pending || !!createdAccount"
+          :disabled="!form.meta.value.valid || form.isSubmitting.value || !!createdAccount"
         >
-          <template v-if="form.meta.value.pending">
+          <template v-if="form.isSubmitting.value">
             <UiSpinner class="animate-spin" />
           </template>
           <template v-else>

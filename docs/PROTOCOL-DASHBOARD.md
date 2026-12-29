@@ -32,6 +32,11 @@ L'authentification n'est pas configurable depuis `config/transmit.ts` — le fou
 routes tout seul. C'est l'appel `transmit.registerRoutes()` du preload `start/transmit.ts` qui leur applique le
 middleware d'authentification.
 
+**Le flux vit aussi longtemps que le périmètre connecté.** Le client l'ouvre à l'affichage du layout
+authentifié et le ferme quand il en sort. Il ne peut pas l'ouvrir plus tôt : sans session, la requête est refusée
+en `401`, et un `EventSource` refusé ne se reconnecte jamais — les listes resteraient figées après la connexion.
+Fermer le flux suffit à se désabonner, le serveur oublie les abonnements avec lui.
+
 Un ping est émis toutes les **20 secondes**, sous les délais d'inactivité usuels des intermédiaires.
 
 ## Enveloppe

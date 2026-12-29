@@ -326,9 +326,9 @@ const onSubmit = form.handleSubmit(async (values) => {
           type="submit"
           form="edit-device-form"
           class="w-full"
-          :disabled="!form.meta.value.valid || form.meta.value.pending"
+          :disabled="!form.meta.value.valid || form.isSubmitting.value"
         >
-          <template v-if="form.meta.value.pending">
+          <template v-if="form.isSubmitting.value">
             <UiSpinner class="animate-spin" />
           </template>
           <template v-else>
