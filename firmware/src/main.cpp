@@ -54,7 +54,8 @@ constexpr uint8_t kClockPin = 2;
 constexpr uint8_t kLatchPin = 47;
 constexpr uint8_t kOutputEnablePin = 14;
 constexpr uint8_t kStatusPixelPin = 4;
-constexpr uint8_t kBitDepth = 6;
+// 6 would only add shades of green, for half the refresh rate: see docs/HARDWARE.md.
+constexpr uint8_t kBitDepth = 5;
 
 class RendererSocket : public WebSocketsClient {
  public:

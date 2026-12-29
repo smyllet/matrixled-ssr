@@ -89,7 +89,8 @@ C'est l'élément qui rend 30 FPS crédible côté device, et il ne relève pas 
 
 Le rafraîchissement d'une dalle HUB75 n'est pas un événement : c'est une **charge de fond permanente**. Protomatter
 recompose l'image en permanence par modulation temporelle — la profondeur de couleur se paie en temps de
-rafraîchissement, et le firmware V1 tournait à `bitDepth = 6`. Cette charge coexiste avec la pile WiFi et le
+rafraîchissement : 84 Hz à 6 bits, 157 Hz à 5 bits, la valeur retenue
+([mesures](HARDWARE.md#fréquence-de-rafraîchissement)). Cette charge coexiste avec la pile WiFi et le
 parsing du protocole.
 
 Répartition **cible** sur les deux cœurs de l'ESP32-S3 :
