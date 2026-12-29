@@ -3,6 +3,7 @@
 package device
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -24,6 +26,10 @@ const (
 	DefaultAuthTimeout = 5 * time.Second
 
 	writeTimeout = 5 * time.Second
+
+	// closeTimeout is how long a device may take to receive the reason of the
+	// close and to answer it.
+	closeTimeout = 2 * time.Second
 
 	// The longest DEVICE_HELLO takes 266 bytes. The rest leaves room for the
 	// text of an ERROR.
@@ -140,7 +146,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.handlers.Done()
 
 	log := s.Log.With("remote", r.RemoteAddr)
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+	upgrade := &upgradeWriter{ResponseWriter: w}
+	conn, err := websocket.Accept(upgrade, r, &websocket.AcceptOptions{
 		// The origin is not checked: nothing is granted before the token of the
 		// first message, which no browser sends on its own, and the simulator is
 		// served from another origin.
@@ -159,7 +166,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	err = s.serve(conn, messages, log)
 	log.Info("device connection ended", "reason", err)
 	close(done)
-	closeConn(conn, err)
+	closeConn(conn, upgrade.conn, err)
 	reader.Wait()
 }
 
@@ -250,7 +257,9 @@ func handleMessage(m message, log *slog.Logger) error {
 	}
 	switch m.data[0] {
 	case protocol.TypeStatusUpdate:
-		return nil // Accepted, not used yet.
+		if len(m.data) == protocol.StatusUpdateSize {
+			return nil // Accepted, not used yet.
+		}
 	case protocol.TypeError:
 		if e, err := protocol.DecodeError(m.data); err == nil {
 			log.Warn("error reported by the device", "code", e.Code, "message", e.Message)
@@ -295,8 +304,10 @@ func (s *Server) unregister(old *session) {
 	}
 }
 
+// write does not depend on s.ctx: cancelling a write cuts the connection, before
+// the close frame could tell the device that the renderer stops.
 func (s *Server) write(conn *websocket.Conn, data []byte) error {
-	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 	return conn.Write(ctx, websocket.MessageBinary, data)
 }
@@ -324,11 +335,14 @@ func readMessages(conn *websocket.Conn, messages chan<- message, done <-chan str
 }
 
 // closeConn tells the device why the connection ends, when it can still hear it.
-func closeConn(conn *websocket.Conn, reason error) {
+// The deadline is on the TCP connection because Close reads, without any limit,
+// the rest of a message the device has started.
+func closeConn(conn *websocket.Conn, tcp net.Conn, reason error) {
+	tcp.SetDeadline(time.Now().Add(closeTimeout))
 	var refused refusal
 	switch {
 	case errors.As(reason, &refused):
-		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 		defer cancel()
 		if conn.Write(ctx, websocket.MessageBinary, protocol.Error(refused).Encode()) == nil {
 			conn.Close(websocket.StatusPolicyViolation, refused.Message)
@@ -339,4 +353,16 @@ func closeConn(conn *websocket.Conn, reason error) {
 		return
 	}
 	conn.CloseNow()
+}
+
+// upgradeWriter keeps the TCP connection, which the WebSocket library hides.
+type upgradeWriter struct {
+	http.ResponseWriter
+	conn net.Conn
+}
+
+func (w *upgradeWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, buffer, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	w.conn = conn
+	return conn, buffer, err
 }

@@ -52,6 +52,9 @@ const (
 	frameHeaderSize = 9
 	errorHeaderSize = 4
 
+	// StatusUpdateSize is the fixed size of a STATUS_UPDATE.
+	StatusUpdateSize = 27
+
 	// MaxTokenLen is the longest token its length byte can describe.
 	MaxTokenLen = math.MaxUint8
 

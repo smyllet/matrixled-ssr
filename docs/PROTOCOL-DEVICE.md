@@ -95,8 +95,11 @@ connexion non authentifiée ouverte.
 Le code de fermeture WebSocket est `1008` après un `ERROR`, et `1001` quand le renderer s'arrête, sans `ERROR`. Le
 motif qui fait foi est celui de l'`ERROR`.
 
-Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`. Tout autre message, ou un message
-de plus de 1 024 octets, est refusé avec `ERROR 0x01`.
+Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`, et refuse tout autre message avec
+`ERROR 0x01`.
+
+Un message de plus de 1 024 octets est refusé avec `ERROR 0x01` à tout moment, avant tout autre contrôle. Aucune
+version de `DEVICE_HELLO` ne peut donc dépasser cette taille.
 
 ### Authentification
 
@@ -119,7 +122,7 @@ Le renderer ne détient que des **empreintes** de tokens, jamais les tokens en c
 `DEVICE_HELLO` porte `protocol_version`. Le renderer refuse avec `ERROR 0x06` toute version majeure qu'il ne
 sait pas parler. La version retenue est renvoyée dans `CONFIG`.
 
-La version se contrôle **avant la taille** : une autre version peut avoir une autre disposition, et doit être
+La version se contrôle **avant la taille attendue** : une autre version peut avoir une autre disposition, et doit être
 refusée comme telle plutôt que comme un message malformé.
 
 ### Contrôle de géométrie

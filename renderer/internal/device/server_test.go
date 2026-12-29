@@ -1,9 +1,12 @@
 package device
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http/httptest"
 	"runtime"
 	"slices"
@@ -184,6 +187,16 @@ func TestSession(t *testing.T) {
 		c.send(websocket.MessageBinary, validHello.Encode())
 		c.expectError(protocol.CodeMalformed, true)
 	})
+}
+
+func TestTruncatedStatusUpdate(t *testing.T) {
+	options := testOptions()
+	url, _ := startServer(t, options)
+	c := dial(t, url)
+	c.send(websocket.MessageBinary, validHello.Encode())
+	c.expectConfig(options.Config)
+	c.send(websocket.MessageBinary, []byte{protocol.TypeStatusUpdate})
+	c.expectError(protocol.CodeMalformed, true)
 }
 
 func TestRefusals(t *testing.T) {
@@ -373,4 +386,50 @@ func TestShutdown(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func TestShutdownDuringAWrite(t *testing.T) {
+	options := testOptions()
+	options.Config.Width, options.Config.Height = 256, 256
+	image := make([]byte, 256*256*3)
+	options.Render = func(int) []byte { return image }
+	url, stop := startServer(t, options)
+	hello := validHello
+	hello.Width, hello.Height = 256, 256
+
+	c := dial(t, url)
+	c.send(websocket.MessageBinary, hello.Encode())
+	c.expectConfig(options.Config)
+	time.Sleep(time.Second) // About 12 MB: the server is blocked in a write.
+	go stop()
+	time.Sleep(100 * time.Millisecond)
+	c.expectClosed(websocket.StatusGoingAway)
+}
+
+// The library waits without any limit for the rest of a message that was
+// started, when it closes a connection.
+func TestShutdownWithAnUnfinishedMessage(t *testing.T) {
+	url, stop := startServer(t, testOptions())
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprint(conn, "GET / HTTP/1.1\r\nHost: renderer\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"+
+		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+	// A masked binary message of 2000 bytes, of which 1025 are sent.
+	conn.Write(append([]byte{0x82, 0x80 | 126, 2000 >> 8, 2000 & 0xFF, 0, 0, 0, 0}, make([]byte, maxMessageSize+1)...))
+
+	// The close frame, with status 1008, shows the server is waiting for the rest.
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	var received []byte
+	for !bytes.Contains(received, []byte{1008 >> 8, 1008 & 0xFF}) {
+		b := make([]byte, 1024)
+		n, err := conn.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		received = append(received, b[:n]...)
+	}
+	stop() // Fails if the server does not stop.
 }
