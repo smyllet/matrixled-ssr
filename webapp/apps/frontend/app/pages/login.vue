@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircleIcon } from 'lucide-vue-next'
+import { AlertCircleIcon } from '@lucide/vue'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 

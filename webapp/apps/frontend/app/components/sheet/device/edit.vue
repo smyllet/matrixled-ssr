@@ -6,7 +6,7 @@ import {
 } from '@matrixled-ssr/backend/constants/device'
 import { PROTOCOL_MAXIMUM_PIXELS } from '@matrixled-ssr/backend/constants/protocol'
 import { isDisplayable } from '@matrixled-ssr/backend/shared/geometry'
-import { AlertCircleIcon } from 'lucide-vue-next'
+import { AlertCircleIcon } from '@lucide/vue'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 
