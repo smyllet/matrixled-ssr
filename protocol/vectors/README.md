@@ -29,6 +29,9 @@ Un fichier par type de message : `device_hello.json`, `config.json`, `full_frame
 Un vecteur à `fields` se lit dans les deux sens : décoder `hex` donne `fields`, encoder `fields` redonne `hex` à
 l'octet près. Un vecteur à `reject` ne sert qu'au décodage.
 
+Une implémentation ne teste que les sens qu'elle utilise : le simulateur encode `DEVICE_HELLO` et décode les trois
+autres, il n'a donc pas à passer les rejets de `device_hello.json`.
+
 ## Champs
 
 Ils portent les noms de la spec. Le type et les longueurs (`token_len`, `msg_len`) n'y figurent pas : ils se

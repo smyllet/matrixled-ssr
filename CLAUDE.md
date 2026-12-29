@@ -7,7 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
 the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
-control plane, no `DELTA_FRAME` — and neither the simulator nor the firmware exists at all.
+control plane, no `DELTA_FRAME` —, the simulator is a page that takes its address and token from local variables,
+and the firmware does not exist at all.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -63,13 +64,13 @@ pnpm format        # rewrites
 pnpm format:check  # reports, exits 1 — this is what CI runs
 ```
 
-`typecheck` and `format:check` cover **both** packages; `lint` and `test` still only exercise the **backend**.
+`typecheck`, `format:check` and `test` cover **both** packages; `lint` still only exercises the **backend**.
 The frontend's `typecheck` runs `nuxt typecheck` (vue-tsc), which checks `.vue` templates as well as scripts —
 that is what makes the end-to-end type safety below an actual check rather than a promise. It compiles the
 backend sources the Tuyau registry pulls in, so it is a second, stricter reading of part of the backend too.
 The `check` job of `.github/workflows/ci.yml` runs these four commands on every pull request, and fails when a committed generated
 file (see below) is out of date. A green CI does not say the Nuxt app
-*works* — there is no frontend test suite — but it does say it compiles.
+*works* — the frontend tests cover plain TypeScript only, no component nor page — but it does say it compiles.
 
 ### Backend
 
@@ -98,6 +99,18 @@ Node 24.9 or later (`.nvmrc`; the control plane needs `shouldUpgradeCallback`), 
 `minimumReleaseAge` in `pnpm-workspace.yaml` holds installs back to versions published at least three days ago.
 A brand-new release therefore resolves to the previous one rather than failing — if a version you expect does
 not appear, check its publication date before assuming the lockfile is stale.
+
+### Frontend
+
+From `webapp/apps/frontend`. Vitest runs the `app/**/*.spec.ts` files, without Nuxt, DOM nor PostgreSQL:
+
+```bash
+pnpm test                       # the whole suite
+pnpm exec vitest run codec      # files matching a pattern
+```
+
+`docs/SIMULATOR.md` says how to run the simulator against the renderer. A new environment variable read by
+`pnpm dev` must be added to `passThroughEnv` in `turbo.json`, or Turbo drops it.
 
 ### Renderer
 
@@ -207,6 +220,9 @@ instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.
   refers to server-side rendering of LED **frames**, not HTML.
 - shadcn-nuxt components are auto-imported with a `Ui` prefix (`UiButton`, `UiTable`).
 - In dev, `/api` is proxied to `http://localhost:3333/api` by Nitro; there is no CORS setup in dev.
+- **The simulator** (`app/pages/simulator.vue`) sits on `app/lib/simulator/`: a pure codec and a WebSocket session,
+  neither knowing Vue. The codec is written from the spec, never from the Go code: two independent implementations
+  are what verifies the protocol. Frames go straight to the canvas, outside Vue's reactivity.
 - All user-facing strings go through i18n (`i18n/locales/{en,fr}.json`).
 - **A sheet holding a form must call `useReseedOnOpen(open, form[, seed])`.** A sheet unmounts its content when
   it closes and vee-validate drops the value of every field it sees unmount, so a form reopened comes back

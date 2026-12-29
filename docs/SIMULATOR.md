@@ -7,6 +7,42 @@
 Une page web de debug qui **tient le rôle du matériel** : elle parle le protocole device au renderer et peint
 les frames reçues sur un canvas.
 
+## État actuel
+
+La page `/simulator` du dashboard se connecte à un renderer, envoie `DEVICE_HELLO` et affiche les `FULL_FRAME`
+reçues, avec la phase de la connexion, la géométrie, la luminosité, la cadence, les FPS reçues, la dernière séquence
+et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se déclare toujours en 64×32.
+
+Elle ne fait pas encore le reste de cette spec : choix du device, bootstrap et rotation du credential, `DELTA_FRAME`,
+`STATUS_UPDATE`, octets reçus et journal des messages. Elle ne se reconnecte pas seule, et une `DELTA_FRAME` termine la
+session avec une erreur.
+
+L'adresse et le token viennent de deux variables, `NUXT_PUBLIC_SIMULATOR_RENDERER_URL` et
+`NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN`. C'est provisoire, jusqu'à la rotation décrite
+[plus bas](#comment-il-obtient-son-token), et **réservé au développement local** : Nuxt écrit une variable publique dans
+la page servie, donc quiconque ouvre le dashboard peut lire ce token. Un `pnpm build` lit aussi le `.env` et l'inscrit
+dans le résultat. Sans ces deux variables, la page dit quoi configurer et le menu ne la propose pas.
+
+### Lancer le renderer et le simulateur
+
+Le dashboard doit déjà fonctionner ([démarrage](../README.md#démarrage)). Dans un premier terminal :
+
+```bash
+cd renderer
+RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer
+```
+
+Dans un second :
+
+```bash
+cd webapp
+cp apps/frontend/.env.example apps/frontend/.env   # une seule fois ; même token que ci-dessus
+pnpm dev
+```
+
+Ouvrir http://localhost:3000/simulator et cliquer sur « Connecter ». Ce que l'image doit montrer est décrit dans
+[renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
+
 ## Ce que c'est, et ce que ce n'est pas
 
 Le simulateur est un **device**. Il se trouve du côté client du protocole, exactement comme un Matrix Portal S3 :

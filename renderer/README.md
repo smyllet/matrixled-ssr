@@ -19,7 +19,8 @@ RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer
 | `RENDERER_LISTEN_ADDR` | `127.0.0.1:8889` | Adresse d'écoute. `0.0.0.0:8889` ouvre le renderer au réseau local |
 
 Le device se connecte à la racine, `ws://127.0.0.1:8889/`. La connexion n'est pas chiffrée : le token circule en
-clair. `Ctrl+C` ou `SIGTERM` ferme les connexions et arrête le programme.
+clair. Pour voir l'image sans matériel, voir le
+[simulateur](../docs/SIMULATOR.md#lancer-le-renderer-et-le-simulateur). `Ctrl+C` ou `SIGTERM` ferme les connexions et arrête le programme.
 
 ## Ce que la scène doit montrer
 
