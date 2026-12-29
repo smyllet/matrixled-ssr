@@ -137,17 +137,10 @@ export class SceneService {
      * a stale scene until the next change.
      */
     if (modified) {
-      try {
-        await db.transaction(async (trx) => {
-          await scene.useTransaction(trx).save()
-          await Scene.query({ client: trx }).where('id', scene.id).increment('version', 1)
-        })
-      } finally {
-        /**
-         * Lucid leaves the instance bound to the transaction once it is over.
-         */
-        scene.$trx = undefined
-      }
+      await db.transaction(async (trx) => {
+        await scene.useTransaction(trx).save()
+        await Scene.query({ client: trx }).where('id', scene.id).increment('version', 1)
+      })
 
       /**
        * Reload so the response carries the version the database settled on.
