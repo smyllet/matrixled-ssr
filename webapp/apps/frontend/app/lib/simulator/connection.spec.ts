@@ -295,6 +295,75 @@ describe('SimulatorConnection', () => {
   })
 })
 
+describe('SimulatorConnection, one rotation at a time', () => {
+  /** A rotation that answers when the test says so. */
+  function slowRotation() {
+    let resolve!: (result: Awaited<ReturnType<ConnectionOptions['rotate']>>) => void
+    let reject!: (error: Error) => void
+    const rotate = vi.fn<ConnectionOptions['rotate']>(
+      () => new Promise((...settlers) => ([resolve, reject] = settlers))
+    )
+
+    return {
+      rotate,
+      succeed: () => resolve([{ data: { token: 'mxd_old' } }, null]),
+      refuse: () => resolve([null, { status: 500 }]),
+      fail: () => reject(new Error('network')),
+    }
+  }
+
+  it('does not rotate before the rotation of a cancelled connection has settled', async () => {
+    const slow = slowRotation()
+    const first = await start({ rotate: slow.rotate })
+    first.connection.disconnect()
+    const second = await start()
+
+    expect(second.rotate).not.toHaveBeenCalled()
+    expect(second.connection.phase).toBe('rotating')
+
+    slow.succeed()
+    await settle()
+
+    expect(second.rotate).toHaveBeenCalledOnce()
+    expect(second.connection.phase).toBe('connecting')
+    expect(FakeWebSocket.opened).toHaveLength(1)
+  })
+
+  it('does not rotate when cancelled while waiting for its turn', async () => {
+    const slow = slowRotation()
+    const first = await start({ rotate: slow.rotate })
+    first.connection.disconnect()
+    const second = await start()
+    second.connection.disconnect()
+    const third = await start()
+
+    slow.succeed()
+    await settle()
+
+    expect(second.rotate).not.toHaveBeenCalled()
+    expect(third.rotate).toHaveBeenCalledOnce()
+  })
+
+  it.each(['refuse', 'fail'] as const)(
+    'rotates after a rotation that ended with %s',
+    async (outcome) => {
+      const slow = slowRotation()
+      const first = setup({ rotate: slow.rotate })
+      const ended = first.connection.connect().catch(() => {})
+      await settle()
+      const second = await start()
+
+      expect(second.rotate).not.toHaveBeenCalled()
+
+      slow[outcome]()
+      await ended
+      await settle()
+
+      expect(second.rotate).toHaveBeenCalledOnce()
+    }
+  )
+})
+
 describe('simulatorsOf', () => {
   it('48-3 leaves the hardware devices out', () => {
     const devices = [

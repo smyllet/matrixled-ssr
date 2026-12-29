@@ -13,6 +13,13 @@ const AUTHENTICATION_REFUSED = 0x04
 const RETRY_DELAYS_MS = [500, 1000, 2000]
 const ROTATION_WINDOW_MS = 10_000
 
+/**
+ * The last rotation this page asked for. Two of them in flight could be recorded
+ * in either order, leaving the later connection with a dead token. It lives out
+ * of any connection: cancelling one does not stop its request.
+ */
+let lastRotation: Promise<unknown> = Promise.resolve()
+
 export type ConnectionPhase = SessionPhase | 'rotating' | 'bootstrapping' | 'retrying'
 
 export type ConnectionError =
@@ -92,8 +99,12 @@ export class SimulatorConnection {
   /** Returns why the connection ended, or null once cancelled. */
   async #run(): Promise<ConnectionError | null> {
     this.#change('rotating')
-    const [rotation, refusal] = await this.#options.rotate()
-    if (this.#cancelled) return null
+    const pending = lastRotation.then(() => (this.#cancelled ? null : this.#options.rotate()))
+    lastRotation = pending.catch(() => {})
+    const result = await pending
+    if (this.#cancelled || !result) return null
+
+    const [rotation, refusal] = result
     if (refusal) return { kind: refusal.status === 409 ? 'rendererOffline' : 'rotationFailed' }
 
     const { token } = rotation.data
