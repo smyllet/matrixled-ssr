@@ -48,6 +48,11 @@ function connect() {
   session.connect()
 }
 
+function toggle() {
+  if (phase.value === 'disconnected') connect()
+  else session?.disconnect()
+}
+
 function refreshState() {
   if (!session) return
 
@@ -159,14 +164,14 @@ onBeforeUnmount(() => session?.disconnect())
           {{ t(`pages.simulator.phase.${phase}`) }}
         </span>
       </div>
-      <template v-if="settings">
-        <UiButton v-if="phase === 'disconnected'" @click="connect">
-          {{ t('pages.simulator.actions.connect') }}
-        </UiButton>
-        <UiButton v-else variant="outline" @click="session?.disconnect()">
-          {{ t('pages.simulator.actions.disconnect') }}
-        </UiButton>
-      </template>
+      <!-- A single button: two of them would lose the keyboard focus on each change. -->
+      <UiButton
+        v-if="settings"
+        :variant="phase === 'disconnected' ? 'default' : 'outline'"
+        @click="toggle"
+      >
+        {{ t(`pages.simulator.actions.${phase === 'disconnected' ? 'connect' : 'disconnect'}`) }}
+      </UiButton>
     </div>
 
     <UiAlert v-if="!settings">
