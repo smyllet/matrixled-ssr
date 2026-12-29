@@ -158,3 +158,15 @@ func TestLease(t *testing.T) {
 		c.expectLeaseExpired(3 * time.Second)
 	})
 }
+
+// The platform can still send a registry while the renderer stops. It has to
+// reach the saved state, or the next start would serve a revoked device.
+func TestApplyAfterClose(t *testing.T) {
+	h := start(t, nil, leased(testGrace))
+	h.server.Close()
+	next := newRegistry(t, nil, nil)
+	h.server.Apply(next)
+	if kept, _ := h.server.State(); kept != next {
+		t.Fatal("a registry received while stopping is lost")
+	}
+}

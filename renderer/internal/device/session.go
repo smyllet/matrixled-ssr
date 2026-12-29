@@ -115,12 +115,12 @@ func (s *Server) end(old *session, reason refusal) {
 func (s *Server) Apply(next *registry.Registry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
 	previous := s.registry
 	s.registry = next
 	s.contact = time.Now()
+	if s.closed {
+		return // Kept for State: the next start must know of a revocation.
+	}
 	s.logRefusedScenes(previous, next)
 
 	for id, current := range s.sessions {

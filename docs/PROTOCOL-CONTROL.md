@@ -336,14 +336,16 @@ token : un client au token faux reçoit `0x04`, et n'apprend rien de l'état du 
 Deux contacts pouvant être séparés de 50 s sur un lien sain, un bail de moins d'une minute dure **une minute** : il
 expirerait sinon en boucle, plateforme joignable.
 
-**L'horodatage survit au redémarrage**, avec le registre, et un redémarrage n'allonge jamais un bail. Un contact enregistré
-moins souvent qu'il n'a lieu ne fait que le raccourcir.
+**L'horodatage survit au redémarrage**, avec le registre. Le renderer l'enregistre à chaque registre appliqué, à son arrêt,
+et régulièrement entre les deux, avec quelques minutes de retard au plus. Sinon, un renderer resté des jours sans recevoir de
+registre redémarrerait avec des baux déjà expirés. Ce retard ne peut que raccourcir un bail.
 
 **En fonctionnement, la durée se mesure sur une horloge monotone**, que le réglage de l'heure n'affecte pas. L'horloge
-système ne sert qu'à compter le temps passé arrêté. Si elle a reculé, le bail reprend où il en était au dernier
-enregistrement : seul le temps écoulé depuis est perdu.
+système ne sert qu'à compter le temps passé arrêté. Un redémarrage n'allonge donc pas un bail, sauf si elle a reculé : en
+deçà du dernier enregistrement, le bail reprend où il en était à ce moment, et le temps passé arrêté n'est pas compté.
 
-Les raisons de ces règles sont dans l'[ADR-0027](adr/0027-contact-et-etat-local-du-renderer.md).
+La définition du contact et la durée minimale sont motivées dans
+l'[ADR-0027](adr/0027-contact-et-etat-local-du-renderer.md).
 
 Une révocation vraiment immédiate imposerait de déléguer la validation à Adonis, alternative écartée parce
 qu'elle éteindrait toutes les dalles en cas de panne de la plateforme.
