@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SidebarProps } from '@/components/ui/sidebar'
 
-import { Layers, MonitorSmartphone, Server, Tv2 } from 'lucide-vue-next'
+import { Layers, MonitorPlay, MonitorSmartphone, Server, Tv2 } from 'lucide-vue-next'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
   collapsible: 'icon',
@@ -10,6 +10,8 @@ const props = withDefaults(defineProps<SidebarProps>(), {
 const { t } = useI18n()
 
 const { data: user } = useCurrentUser()
+
+const simulatorSettings = useSimulatorSettings()
 
 const data = computed(() => ({
   user: user.value,
@@ -29,6 +31,9 @@ const data = computed(() => ({
       url: '/renderers',
       icon: Server,
     },
+    ...(simulatorSettings
+      ? [{ title: t('nav.simulator'), url: '/simulator', icon: MonitorPlay }]
+      : []),
   ],
 }))
 </script>
