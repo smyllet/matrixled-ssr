@@ -1,0 +1,80 @@
+{
+  "message": "ERROR",
+  "vectors": [
+    {
+      "name": "authentication refused",
+      "hex": "0604160061757468656e7469636174696f6e2072656675736564",
+      "fields": {
+        "code": 4,
+        "message": "authentication refused"
+      }
+    },
+    {
+      "name": "empty message",
+      "hex": "06080000",
+      "fields": {
+        "code": 8,
+        "message": ""
+      }
+    },
+    {
+      "name": "msg_len counts bytes, not characters",
+      "hex": "0603120067c3a96f6dc3a974726965203634c3973332",
+      "fields": {
+        "code": 3,
+        "message": "géométrie 64×32"
+      }
+    },
+    {
+      "name": "message above 255 bytes",
+      "hex": "060a0201787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878",
+      "fields": {
+        "code": 10,
+        "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "name": "unknown code is passed through",
+      "hex": "06fe01003f",
+      "fields": {
+        "code": 254,
+        "message": "?"
+      }
+    },
+    {
+      "name": "no byte at all",
+      "hex": "",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "truncated header",
+      "hex": "060400",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "text shorter than msg_len",
+      "hex": "06040700726566757365",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "trailing NUL after the text",
+      "hex": "060407007265667573656400",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "zeroed buffer",
+      "hex": "00000000",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "type of another message",
+      "hex": "0504070072656675736564",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "code 0",
+      "hex": "06000000",
+      "reject": "invalid_value"
+    }
+  ]
+}
