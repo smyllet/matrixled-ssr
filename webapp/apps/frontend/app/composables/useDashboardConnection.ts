@@ -46,7 +46,7 @@ export function useDashboardConnection() {
      */
     uidGenerator: () =>
       Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-        byte.toString(16).padStart(2, '0'),
+        byte.toString(16).padStart(2, '0')
       ).join(''),
     /**
      * The subscription HTTP calls answer 401 once the session has expired.
