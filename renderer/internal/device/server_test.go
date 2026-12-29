@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -334,6 +335,26 @@ func TestApply(t *testing.T) {
 		}
 		if elapsed := time.Since(changed); elapsed != 0 {
 			t.Errorf("shown after %v", elapsed)
+		}
+	})
+
+	bubble(t, "89-9 a pending frame of the scene that was left is not sent after the new CONFIG", func(t *testing.T) {
+		h := startUnbuffered(t, testScenes, alone())
+		var slow atomic.Bool
+		h.server.Render = func(width, height, frame int) []byte {
+			if slow.Load() {
+				time.Sleep(time.Second)
+			}
+			return testImage(width, height, frame)
+		}
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		time.Sleep(10*testPeriod + testPeriod/2) // Frame 0 is being sent, frame 10 is pending.
+		slow.Store(true)
+		h.apply(scenes{"small": {Width: 3, Height: 2, TargetFPS: 25}}, alone())
+		c.expectNewConfig(config(device, 25))
+		if got := c.frame()[0]; got != 0 {
+			t.Errorf("first frame = %d, from the scene that was left", got)
 		}
 	})
 
