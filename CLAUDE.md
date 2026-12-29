@@ -211,9 +211,20 @@ Three ordering constraints come with it:
 - **Shutdown.** Node's `server.close()` waits for upgraded sockets, so the control connections must be closed
   first. `bin/server.ts` registers that close from `app.ready`, which makes it run before Adonis's own
   terminating hook.
-- **Tests.** Presence is written off the request path. `tests/bootstrap.ts` waits for those writes before each
-  test's migrations, whose Lucid advisory lock fails when a concurrent query splits it across two pooled
-  connections.
+- **Tests.** Presence, hellos and registries are handled off the request path. `tests/bootstrap.ts` waits for
+  them before each test's migrations, whose Lucid advisory lock fails when a concurrent query splits it across two
+  pooled connections.
+
+After an accepted `renderer.hello`, `RegistrySync` (`app/control_plane/registry_sync.ts`) sends the renderer its whole
+registry, then again on every change: the `SyncRendererRegistry` listener follows the domain events, and
+`DeviceService.rotateCredential` calls it directly, because the new hash must leave before the secret is returned.
+
+- A change that alters what `registry_reader.ts` reads must dispatch a device or scene event, after its commit.
+  Otherwise the renderer keeps the old registry.
+- Registries leave in the order they were read: always go through `RegistrySync`, never `socket.send`.
+- A failed sync closes the connection with `1011`, so that the renderer reconnects and gets a fresh registry. It never
+  fails the request that caused it.
+- `providers/control_plane_provider.ts` imports the reader lazily, for the same reason as the startup constraint above.
 
 Live connections are held in memory (`RendererConnections`), which is why the platform assumes a single Adonis
 instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.md).

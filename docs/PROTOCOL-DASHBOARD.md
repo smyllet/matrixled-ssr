@@ -67,7 +67,7 @@ Dix types, tous avec la même charge utile `{ id }` :
 | `device.created` · `device.updated` · `device.deleted` | Un device est créé, modifié, supprimé |
 | `device.credential_rotated` | Le credential d'un device est remplacé — son `tokenPrefix` a changé |
 | `scene.created` · `scene.updated` · `scene.deleted` | Une scène est créée, modifiée, supprimée |
-| `renderer.created` · `renderer.updated` · `renderer.deleted` | Un renderer est créé, modifié, supprimé — la rotation de son credential émet `renderer.updated` |
+| `renderer.created` · `renderer.updated` · `renderer.deleted` | Un renderer est créé, modifié, supprimé — la rotation de son credential et un `renderer.hello` qui change ce qu'il déclare émettent `renderer.updated` |
 
 `.updated` n'est émis que si la mutation a réellement changé quelque chose — `SceneService.patchScene` ne
 considère la scène modifiée que si le modèle est *dirty*, ce qui est aussi la condition sous laquelle il
