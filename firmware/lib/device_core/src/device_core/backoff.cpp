@@ -19,4 +19,6 @@ uint32_t Backoff::nextDelayMs(uint32_t random) {
   return base + random % (base / 4 + 1);
 }
 
+bool shouldRetryAfter(uint8_t errorCode) { return errorCode != 0x04 && errorCode != 0x09; }
+
 }  // namespace device_core

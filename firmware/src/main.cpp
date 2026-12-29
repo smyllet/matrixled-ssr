@@ -34,6 +34,11 @@ constexpr uint32_t kPingIntervalMs = 10000;
 constexpr uint32_t kPongTimeoutMs = 5000;
 constexpr uint8_t kMissedPongs = 2;
 
+// The library reconnects on its own once this delay has passed since a loss. With 0
+// it does so within the loop() that notices the loss, which would then go unseen.
+// Below the shortest retry delay, so that it never holds back an attempt.
+constexpr uint32_t kLibraryReconnectMs = 500;
+
 // Status pixel, as 0xRRGGBB. Documented in README.md.
 constexpr uint32_t kYellow = 0x141000;
 constexpr uint32_t kBlue = 0x000018;
@@ -56,6 +61,14 @@ class RendererSocket : public WebSocketsClient {
   // The library reconnects on its own schedule as long as loop() is called. The
   // state is what tells that an attempt is over, before it starts another one.
   bool closed() const { return _client.status == WSC_NOT_CONNECTED; }
+
+  // The library keeps the missed pongs of the previous connection, and counts one
+  // before the first ping unless a pong is marked as received.
+  void resetHeartbeat() {
+    _client.lastPing = millis();
+    _client.pongReceived = true;
+    _client.pongTimeoutCount = 0;
+  }
 };
 
 enum class Phase { WifiConnecting, RendererConnecting, Handshake, Displaying, Waiting };
@@ -75,6 +88,7 @@ uint32_t frameCountStartedAt = 0;
 // Set when a message ends the connection. The socket is closed after its loop():
 // the library is still using it while it delivers a message.
 bool connectionRefused = false;
+bool tokenRefused = false;
 
 void setStatus(uint32_t color) {
   statusPixel.setPixelColor(0, color);
@@ -92,7 +106,7 @@ bool phaseLasted(uint32_t ms) { return millis() - phaseStartedAt >= ms; }
 // Nothing can work: says why again and again, for whoever opens the monitor later.
 [[noreturn]] void halt(const char *reason) {
   for (;;) {
-    Serial.printf("[boot] Stopped: %s\n", reason);
+    Serial.printf("[stop] Stopped, press RESET to try again: %s\n", reason);
     setStatus(kRed);
     delay(1000);
     setStatus(0);
@@ -103,6 +117,7 @@ bool phaseLasted(uint32_t ms) { return millis() - phaseStartedAt >= ms; }
 void connectRenderer() {
   Serial.printf("[renderer] Connecting to ws://%s:%d/\n", RENDERER_HOST, RENDERER_PORT);
   connectionRefused = false;
+  renderer.resetHeartbeat();
   enter(Phase::RendererConnecting, kBlue);
 }
 
@@ -134,9 +149,6 @@ void logRendererError(const ErrorMessage &error) {
     Serial.print(c >= ' ' && c <= '~' ? c : '?');
   }
   Serial.println("\"");
-  if (error.code == 0x04 || error.code == 0x09) {
-    Serial.println("[renderer] Check that DEVICE_TOKEN is the token the renderer expects");
-  }
 }
 
 void onMessage(const uint8_t *data, size_t size) {
@@ -161,6 +173,7 @@ void onMessage(const uint8_t *data, size_t size) {
     case Event::Refused:
       logRendererError(outcome.error);
       connectionRefused = true;
+      tokenRefused = !shouldRetryAfter(outcome.error.code);
       break;
     case Event::Rejected:
       Serial.printf("[renderer] Invalid message: %s, type 0x%02x, %u bytes\n",
@@ -234,8 +247,9 @@ void setup() {
   WiFi.setSleep(false);
 
   // The library sets TCP_NODELAY itself, and answers pings.
-  renderer.begin(RENDERER_HOST, RENDERER_PORT, "/");
-  renderer.setReconnectInterval(0);
+  // The empty subprotocol replaces its default, "arduino", unknown to the protocol.
+  renderer.begin(RENDERER_HOST, RENDERER_PORT, "/", "");
+  renderer.setReconnectInterval(kLibraryReconnectMs);
   renderer.enableHeartbeat(kPingIntervalMs, kPongTimeoutMs, kMissedPongs);
   renderer.onEvent(onSocketEvent);
 
@@ -274,7 +288,10 @@ void loop() {
 
   renderer.loop();
 
-  if (connectionRefused) {
+  if (tokenRefused) {
+    renderer.disconnect();
+    halt("the renderer refused DEVICE_TOKEN, check that it is the one it expects");
+  } else if (connectionRefused) {
     retryLater(kRed);
   } else if (renderer.closed()) {
     Serial.println(phase == Phase::RendererConnecting ? "[renderer] Unreachable"

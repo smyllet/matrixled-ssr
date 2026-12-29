@@ -91,7 +91,7 @@ Les premières lignes manquent si le moniteur s'ouvre trop tard. Ni le token ni 
 | Violet | `DEVICE_HELLO` envoyé, `CONFIG` attendu |
 | Vert | Affichage |
 | Orange | WiFi ou renderer injoignable ou perdu, nouvel essai prévu |
-| Rouge | Refus du renderer ou message invalide, nouvel essai prévu |
+| Rouge | Erreur du renderer ou message invalide, nouvel essai prévu |
 | Rouge clignotant | Arrêt : la raison est répétée dans le journal |
 
 ## Reconnexion
@@ -99,8 +99,8 @@ Les premières lignes manquent si le moniteur s'ouvre trop tard. Ni le token ni 
 Les délais sont de 1, 2, 4, 8, 16 puis 24 s, allongés d'une part aléatoire d'un quart au plus, donc 30 s au
 maximum. Ils repartent de 1 s après 10 s d'affichage continu. La dernière image reste affichée.
 
-Toutes les erreurs du renderer donnent lieu à un nouvel essai : un refus de token peut lui-même être passager
-([ADR-0021](../docs/adr/0021-credential-du-simulateur-par-rotation.md)).
+Un token refusé ou révoqué (`ERROR 0x04` ou `0x09`) arrête les essais : le pixel clignote en rouge. Corriger le token,
+dans `settings.h` ou côté renderer, puis flasher ou appuyer sur RESET. Les autres erreurs donnent lieu à un nouvel essai.
 
 Trois limites sont propres au firmware, la spec ne les fixe pas : 15 s pour obtenir le WiFi, 10 s pour recevoir
 `CONFIG`, et environ 20 s pour constater une coupure que rien n'annonce, par deux pings sans réponse.

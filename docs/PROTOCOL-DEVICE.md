@@ -383,6 +383,10 @@ images.
 Le device reconnecte avec un **retrait exponentiel** — 1 s, 2 s, 4 s… plafonné à 30 s — et une part d'aléa pour
 éviter que plusieurs devices ne se reconnectent en cœur après une coupure.
 
+Un token refusé (`ERROR 0x04` ou `0x09`) n'est pas rejoué : le device s'arrête et le signale. Seul le simulateur
+réessaie, un nombre borné de fois, juste après une rotation qu'il a demandée
+([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)).
+
 À chaque reconnexion, le cycle complet est rejoué : `DEVICE_HELLO`, `CONFIG`, puis `FULL_FRAME`.
 
 Le keep-alive s'appuie sur le **ping/pong natif de WebSocket**. Il n'existe pas de message applicatif de
