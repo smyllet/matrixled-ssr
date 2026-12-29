@@ -192,7 +192,13 @@
           "unknownDevice": "Device inconnu ou révoqué",
           "leaseExpired": "Bail expiré : le renderer a perdu le contact avec la plateforme",
           "unknown": "Erreur inconnue"
-        }
+        },
+        "unknownDevice": "Le token a été renouvelé ailleurs, depuis un autre onglet ou le dashboard, ou le device a été supprimé ou n'est plus assigné à ce renderer."
+      },
+      "loadFailed": {
+        "title": "Impossible de charger les devices",
+        "description": "La plateforme n'a pas renvoyé la liste de vos devices.",
+        "action": "Réessayer"
       }
     }
   },

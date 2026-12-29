@@ -19,15 +19,7 @@ const { t } = useI18n()
 const { $api } = useNuxtApp()
 const { apiUrl } = useRuntimeConfig().public
 
-const { data: devices } = useAsyncData('devices', async () => {
-  const [data, error] = await $api.request('devices.index', {}).safe()
-
-  if (error) {
-    return []
-  }
-
-  return data.data
-})
+const { data: devices, pending, refresh } = useDevices()
 
 const simulators = computed(() => simulatorsOf(devices.value ?? []))
 const selectedId = ref<string>()
@@ -192,10 +184,13 @@ const errorDescription = computed(() => {
   switch (error.value?.kind) {
     case undefined:
       return ''
-    case 'refused':
-      return ERROR_NAMES[error.value.code] === 'authenticationRefused'
-        ? t('pages.simulator.errors.authenticationRefused')
+    case 'refused': {
+      const name = ERROR_NAMES[error.value.code]
+
+      return name === 'authenticationRefused' || name === 'unknownDevice'
+        ? t(`pages.simulator.errors.${name}`)
         : error.value.message
+    }
     case 'noUsableUrl':
       return t(`pages.simulator.errors.noUsableUrl.causes.${error.value.cause}`)
     case 'invalidMessage':
@@ -252,7 +247,20 @@ onBeforeUnmount(() => {
       </UiAlertDescription>
     </UiAlert>
 
-    <UiSpinner v-if="!devices" />
+    <UiSpinner v-if="devices === undefined" />
+
+    <UiAlert v-else-if="devices === null" variant="destructive">
+      <UiAlertTitle class="line-clamp-none">
+        {{ t('pages.simulator.loadFailed.title') }}
+      </UiAlertTitle>
+      <UiAlertDescription>
+        <p>{{ t('pages.simulator.loadFailed.description') }}</p>
+        <UiButton variant="outline" class="mt-2" :disabled="pending" @click="refresh()">
+          <UiSpinner v-if="pending" />
+          {{ t('pages.simulator.loadFailed.action') }}
+        </UiButton>
+      </UiAlertDescription>
+    </UiAlert>
 
     <UiAlert v-else-if="simulators.length === 0 && phase === 'disconnected'">
       <UiAlertTitle>{{ t('pages.simulator.empty.title') }}</UiAlertTitle>

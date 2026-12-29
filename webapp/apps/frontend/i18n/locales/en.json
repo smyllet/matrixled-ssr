@@ -192,7 +192,13 @@
           "unknownDevice": "Unknown or revoked device",
           "leaseExpired": "Lease expired: the renderer lost contact with the platform",
           "unknown": "Unknown error"
-        }
+        },
+        "unknownDevice": "The token was renewed elsewhere, from another tab or the dashboard, or the device was deleted or is no longer assigned to this renderer."
+      },
+      "loadFailed": {
+        "title": "Devices could not be loaded",
+        "description": "The platform did not return the list of your devices.",
+        "action": "Retry"
       }
     }
   },
