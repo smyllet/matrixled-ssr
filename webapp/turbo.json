@@ -26,7 +26,9 @@
     "dev": {
       "cache": false,
       "passThroughEnv": [
-        "NUXT_HOST"
+        "NUXT_HOST",
+        "NUXT_PUBLIC_SIMULATOR_RENDERER_URL",
+        "NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN"
       ],
       "persistent": true
     },

@@ -1,7 +1,8 @@
 # Documentation technique
 
 > **Ces documents décrivent l'architecture cible, que le code n'implémente aujourd'hui qu'en partie.** Le modèle
-> `Renderer` / `Device` / `Scene` existe ; le renderer Go, le protocole binaire et le firmware n'existent pas.
+> `Renderer` / `Device` / `Scene` existe ; le [renderer Go](../renderer/README.md) est minimal, sans plan de
+> contrôle ni `DELTA_FRAME` ; le [simulateur](SIMULATOR.md#état-actuel) l'est aussi ; le firmware n'existe pas.
 > L'écart se lit dans les [issues](#travaux-en-cours), et il est censé se réduire : une spec et un code qui
 > divergent sont un défaut, pas un état de fait.
 

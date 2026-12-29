@@ -100,6 +100,70 @@
         "edit": "Edit",
         "delete": "Delete"
       }
+    },
+    "simulator": {
+      "title": "Simulator",
+      "canvas": "Image received from the renderer",
+      "phase": {
+        "disconnected": "Disconnected",
+        "connecting": "Connecting…",
+        "handshake": "Handshake…",
+        "connected": "Connected"
+      },
+      "actions": {
+        "connect": "Connect",
+        "disconnect": "Disconnect"
+      },
+      "metrics": {
+        "geometry": "Geometry (w × h)",
+        "brightness": "Brightness",
+        "targetFps": "Frame rate",
+        "receivedFps": "Received FPS",
+        "lastSequence": "Last sequence"
+      },
+      "notConfigured": {
+        "title": "The simulator is not configured",
+        "description": "Set these two variables in webapp/apps/frontend/.env, starting from .env.example, then restart the dashboard:",
+        "localOnly": "For local development only: their value can be read in the served page."
+      },
+      "errors": {
+        "unreachable": {
+          "title": "Renderer unreachable",
+          "description": "The connection could not be opened. Check that the renderer is running and that its address is right."
+        },
+        "closed": {
+          "title": "Connection lost",
+          "description": "The renderer closed the connection without giving a reason (code {code}). It may have stopped."
+        },
+        "invalidSettings": {
+          "title": "Unusable configuration",
+          "description": "The renderer address must be a ws:// or wss:// URL the browser accepts from this page, and the token must be ASCII, 255 bytes at most."
+        },
+        "invalidMessage": {
+          "title": "Invalid message received from the renderer",
+          "reasons": {
+            "wrong_size": "The size of the message does not match its type.",
+            "wrong_type": "The message is not binary.",
+            "unsupported_version": "The selected protocol version is not supported.",
+            "geometry_mismatch": "The received geometry is not the expected one.",
+            "invalid_value": "The message holds a forbidden value.",
+            "unexpected_message": "This message type is unknown, or was not expected at this point."
+          }
+        },
+        "codes": {
+          "malformedMessage": "Malformed message",
+          "frameTooLarge": "Frame too large for the buffer",
+          "geometryMismatch": "Geometry inconsistent with the registry",
+          "authenticationRefused": "Authentication refused",
+          "authenticationTimeout": "Authentication timed out",
+          "unsupportedVersion": "Unsupported protocol version",
+          "outOfMemory": "Memory allocation failed",
+          "connectionReplaced": "Connection replaced by a newer one",
+          "unknownDevice": "Unknown or revoked device",
+          "leaseExpired": "Lease expired: the renderer lost contact with the platform",
+          "unknown": "Unknown error"
+        }
+      }
     }
   },
   "validation": {
@@ -117,7 +181,8 @@
     "platform": "Platform",
     "devices": "Devices",
     "renderers": "Renderers",
-    "scenes": "Scenes"
+    "scenes": "Scenes",
+    "simulator": "Simulator"
   },
   "app": {
     "name": "Matrix Led SSR",

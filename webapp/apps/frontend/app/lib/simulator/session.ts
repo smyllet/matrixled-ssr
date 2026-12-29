@@ -1,0 +1,161 @@
+import type { DeviceConfig, FullFrame, RejectReason } from './codec'
+import {
+  FLAG_SIMULATED,
+  MESSAGE_TYPE,
+  PANEL_TYPE_HUB75,
+  RejectedMessage,
+  decodeConfig,
+  decodeError,
+  decodeFullFrame,
+  encodeDeviceHello,
+} from './codec'
+
+/** Geometry the simulator declares, the one of the renderer's hard-coded scene. */
+export const DECLARED_GEOMETRY = { width: 64, height: 32 }
+
+/** 1.0, encoded as major × 256 + minor. */
+const FIRMWARE_VERSION = 0x0100
+
+export type SessionPhase = 'disconnected' | 'connecting' | 'handshake' | 'connected'
+
+export type SessionError =
+  /** The renderer sent an `ERROR`. */
+  | { kind: 'refused'; code: number; message: string }
+  /** The renderer sent something this device cannot accept. */
+  | { kind: 'invalidMessage'; reason: RejectReason | 'unexpected_message' }
+  /** The connection never opened. */
+  | { kind: 'unreachable' }
+  /** The connection closed without an `ERROR`. */
+  | { kind: 'closed'; code: number }
+  /** The address or the token cannot be used at all. */
+  | { kind: 'invalidSettings' }
+
+export interface SessionOptions {
+  url: string
+  token: string
+  /** Called when `phase`, `config` or `error` changes, never for a mere frame. */
+  onChange: () => void
+  onFrame: (frame: FullFrame) => void
+}
+
+/**
+ * One connection to a renderer, from `DEVICE_HELLO` to the close. It never
+ * reconnects: a new attempt is a new session.
+ */
+export class DeviceSession {
+  phase: SessionPhase = 'disconnected'
+  config: DeviceConfig | null = null
+  error: SessionError | null = null
+  lastSequence: number | null = null
+  framesReceived = 0
+
+  readonly #options: SessionOptions
+  #socket: WebSocket | null = null
+
+  constructor(options: SessionOptions) {
+    this.#options = options
+  }
+
+  connect() {
+    let hello: Uint8Array<ArrayBuffer>
+    let socket: WebSocket
+
+    try {
+      hello = encodeDeviceHello({
+        firmwareVersion: FIRMWARE_VERSION,
+        declaredWidth: DECLARED_GEOMETRY.width,
+        declaredHeight: DECLARED_GEOMETRY.height,
+        panelType: PANEL_TYPE_HUB75,
+        flags: FLAG_SIMULATED,
+        token: this.#options.token,
+      })
+      // Throws on a malformed address, or on `ws://` from an HTTPS page.
+      socket = new WebSocket(this.#options.url)
+    } catch {
+      this.#end({ kind: 'invalidSettings' })
+      return
+    }
+
+    socket.binaryType = 'arraybuffer'
+    socket.onopen = () => {
+      socket.send(hello)
+      this.phase = 'handshake'
+      this.#options.onChange()
+    }
+    socket.onmessage = (event) => this.#receive(event.data)
+    // A failed connection also fires `close`, the only event handled here.
+    socket.onclose = (event) =>
+      this.#end(
+        this.phase === 'connecting' ? { kind: 'unreachable' } : { kind: 'closed', code: event.code }
+      )
+
+    this.#socket = socket
+    this.phase = 'connecting'
+    this.#options.onChange()
+  }
+
+  disconnect() {
+    if (this.phase !== 'disconnected') this.#end(null)
+  }
+
+  #receive(data: unknown) {
+    try {
+      // The protocol is binary only: a text message has no valid type.
+      if (!(data instanceof ArrayBuffer)) throw new RejectedMessage('wrong_type')
+      this.#handle(new Uint8Array(data))
+    } catch (error) {
+      if (!(error instanceof RejectedMessage)) throw error
+      this.#end({ kind: 'invalidMessage', reason: error.reason })
+    }
+  }
+
+  #handle(bytes: Uint8Array) {
+    const type = bytes[0]
+
+    if (type === MESSAGE_TYPE.ERROR) {
+      this.#end({ kind: 'refused', ...decodeError(bytes) })
+    } else if (type === MESSAGE_TYPE.CONFIG) {
+      this.#applyConfig(decodeConfig(bytes))
+    } else if (type === MESSAGE_TYPE.FULL_FRAME && this.config) {
+      const frame = decodeFullFrame(bytes, this.config)
+
+      this.lastSequence = frame.sequence
+      this.framesReceived++
+      this.#options.onFrame(frame)
+    } else if (type === undefined) {
+      throw new RejectedMessage('wrong_size')
+    } else {
+      this.#end({ kind: 'invalidMessage', reason: 'unexpected_message' })
+    }
+  }
+
+  /**
+   * `CONFIG` may come again at any time to change brightness or rate. Its
+   * geometry can never differ from the declared one: the renderer refuses such
+   * a device, and a later change requires a new connection.
+   */
+  #applyConfig(config: DeviceConfig) {
+    if (config.width !== DECLARED_GEOMETRY.width || config.height !== DECLARED_GEOMETRY.height) {
+      throw new RejectedMessage('geometry_mismatch')
+    }
+
+    this.config = config
+    this.phase = 'connected'
+    this.#options.onChange()
+  }
+
+  /** The first cause wins: once detached, the socket's own `close` is ignored. */
+  #end(error: SessionError | null) {
+    const socket = this.#socket
+
+    if (socket) {
+      socket.onopen = socket.onmessage = socket.onclose = null
+      socket.close()
+      this.#socket = null
+    }
+
+    this.phase = 'disconnected'
+    this.error = error
+    this.#options.onChange()
+  }
+}

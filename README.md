@@ -42,9 +42,9 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Canal de contrôle renderer ↔ Adonis | Partiel : connexion et présence, pas encore les messages |
 | Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
-| Renderer Go | À écrire |
+| Renderer Go | Minimal : une scène animée codée en dur, un seul device dont le token vient de la configuration locale. Ni plan de contrôle, ni `DELTA_FRAME` |
 | Firmware | À écrire |
-| Simulateur | À écrire |
+| Simulateur | Minimal : une page qui affiche les `FULL_FRAME`, adresse et token venant de la configuration locale. Ni choix du device, ni `STATUS_UPDATE` |
 
 Le code est en retard sur les specs : celles-ci décrivent la cible. L'écart se lit dans les
 [issues](https://github.com/smyllet/matrixled-ssr/issues), et dans les notes « État actuel » des specs concernées.
@@ -104,6 +104,9 @@ le dashboard la relaie.
 
 La suite de tests vise une base dédiée, `matrixled_test`, créée par `compose.yml` au premier démarrage. Si elle
 manque — volume créé avant l'ajout du script d'initialisation — la recréer avec `docker compose down -v && docker compose up -d`.
+
+Le renderer se lance à part, sans la plateforme : voir [renderer/README.md](renderer/README.md).
+Pour voir son image dans le dashboard, voir le [simulateur](docs/SIMULATOR.md#lancer-le-renderer-et-le-simulateur).
 
 ## Licence
 

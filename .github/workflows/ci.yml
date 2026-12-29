@@ -81,3 +81,35 @@ jobs:
           NODE_ENV=test node ace migration:run
           pnpm exec prettier --write database/schema.ts
           git diff --exit-code -- database/schema.ts
+
+  renderer:
+    name: Renderer format, vet, tests and build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: renderer
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: renderer/go.mod
+          cache-dependency-path: renderer/go.sum
+
+      # gofmt exits 0 even when it finds something to rewrite.
+      - name: gofmt
+        run: |
+          gofmt -d .
+          test -z "$(gofmt -l .)"
+
+      - run: go vet ./...
+
+      - run: go test -race ./...
+
+      - run: go build ./...
+        env:
+          CGO_ENABLED: 0

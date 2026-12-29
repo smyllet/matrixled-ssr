@@ -1,0 +1,98 @@
+{
+  "message": "CONFIG",
+  "vectors": [
+    {
+      "name": "reference panel",
+      "hex": "020140002000801e0a00",
+      "fields": {
+        "protocol_version": 1,
+        "width": 64,
+        "height": 32,
+        "brightness": 128,
+        "target_fps": 30,
+        "status_interval_s": 10
+      }
+    },
+    {
+      "name": "asymmetric multi-byte values",
+      "hex": "020140016002c8198403",
+      "fields": {
+        "protocol_version": 1,
+        "width": 320,
+        "height": 608,
+        "brightness": 200,
+        "target_fps": 25,
+        "status_interval_s": 900
+      }
+    },
+    {
+      "name": "lowest brightness and rate",
+      "hex": "02014000200000010a00",
+      "fields": {
+        "protocol_version": 1,
+        "width": 64,
+        "height": 32,
+        "brightness": 0,
+        "target_fps": 1,
+        "status_interval_s": 10
+      }
+    },
+    {
+      "name": "highest brightness and rate",
+      "hex": "020140002000ff3c0a00",
+      "fields": {
+        "protocol_version": 1,
+        "width": 64,
+        "height": 32,
+        "brightness": 255,
+        "target_fps": 60,
+        "status_interval_s": 10
+      }
+    },
+    {
+      "name": "empty message",
+      "hex": "",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "one byte short",
+      "hex": "020140002000801e0a",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "one byte too long",
+      "hex": "020140002000801e0a0000",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "zeroed buffer",
+      "hex": "00000000000000000000",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "type of another message",
+      "hex": "060140002000801e0a00",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "version 2",
+      "hex": "020240002000801e0a00",
+      "reject": "unsupported_version"
+    },
+    {
+      "name": "version 2 with another size",
+      "hex": "0202aabb",
+      "reject": "unsupported_version"
+    },
+    {
+      "name": "target_fps of 0",
+      "hex": "02014000200080000a00",
+      "reject": "invalid_value"
+    },
+    {
+      "name": "target_fps above 60",
+      "hex": "020140002000803d0a00",
+      "reject": "invalid_value"
+    }
+  ]
+}

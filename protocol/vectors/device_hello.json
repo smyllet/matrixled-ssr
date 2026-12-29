@@ -1,0 +1,133 @@
+{
+  "message": "DEVICE_HELLO",
+  "vectors": [
+    {
+      "name": "physical panel",
+      "hex": "01010302400020000000516d78645f3031323334353637383961625f30303131323233333434353536363737383839396161626263636464656566663030313132323333343435353636373738383939616162626363646465656666",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 515,
+        "declared_width": 64,
+        "declared_height": 32,
+        "panel_type": 0,
+        "flags": 0,
+        "token": "mxd_0123456789ab_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      }
+    },
+    {
+      "name": "simulated device",
+      "hex": "01010302400020000001516d78645f3031323334353637383961625f30303131323233333434353536363737383839396161626263636464656566663030313132323333343435353636373738383939616162626363646465656666",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 515,
+        "declared_width": 64,
+        "declared_height": 32,
+        "panel_type": 0,
+        "flags": 1,
+        "token": "mxd_0123456789ab_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      }
+    },
+    {
+      "name": "asymmetric multi-byte values",
+      "hex": "01010201400160020000086d78645f74657374",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 258,
+        "declared_width": 320,
+        "declared_height": 608,
+        "panel_type": 0,
+        "flags": 0,
+        "token": "mxd_test"
+      }
+    },
+    {
+      "name": "unknown panel type and flag bits are passed through",
+      "hex": "01010302400020007f82086d78645f74657374",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 515,
+        "declared_width": 64,
+        "declared_height": 32,
+        "panel_type": 127,
+        "flags": 130,
+        "token": "mxd_test"
+      }
+    },
+    {
+      "name": "empty token",
+      "hex": "0101030240002000000000",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 515,
+        "declared_width": 64,
+        "declared_height": 32,
+        "panel_type": 0,
+        "flags": 0,
+        "token": ""
+      }
+    },
+    {
+      "name": "longest token",
+      "hex": "01010302400020000000ff6d78645f303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738397a",
+      "fields": {
+        "protocol_version": 1,
+        "firmware_version": 515,
+        "declared_width": 64,
+        "declared_height": 32,
+        "panel_type": 0,
+        "flags": 0,
+        "token": "mxd_0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789z"
+      }
+    },
+    {
+      "name": "empty message",
+      "hex": "",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "type byte alone",
+      "hex": "01",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "truncated header",
+      "hex": "01010302400020000000",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "token shorter than token_len",
+      "hex": "01010302400020000000086d78645f746573",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "trailing NUL after the token",
+      "hex": "01010302400020000000086d78645f7465737400",
+      "reject": "wrong_size"
+    },
+    {
+      "name": "zeroed buffer",
+      "hex": "0000000000000000000000",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "type of another message",
+      "hex": "02010302400020000000086d78645f74657374",
+      "reject": "wrong_type"
+    },
+    {
+      "name": "version 0",
+      "hex": "01000302400020000000086d78645f74657374",
+      "reject": "unsupported_version"
+    },
+    {
+      "name": "version 2",
+      "hex": "01020302400020000000086d78645f74657374",
+      "reject": "unsupported_version"
+    },
+    {
+      "name": "version 2 with another layout",
+      "hex": "0102aabbcc",
+      "reject": "unsupported_version"
+    }
+  ]
+}

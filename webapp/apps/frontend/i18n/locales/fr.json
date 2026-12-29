@@ -100,6 +100,70 @@
         "edit": "Modifier",
         "delete": "Supprimer"
       }
+    },
+    "simulator": {
+      "title": "Simulateur",
+      "canvas": "Image reçue du renderer",
+      "phase": {
+        "disconnected": "Déconnecté",
+        "connecting": "Connexion…",
+        "handshake": "Handshake…",
+        "connected": "Connecté"
+      },
+      "actions": {
+        "connect": "Connecter",
+        "disconnect": "Déconnecter"
+      },
+      "metrics": {
+        "geometry": "Géométrie (l × h)",
+        "brightness": "Luminosité",
+        "targetFps": "Cadence",
+        "receivedFps": "FPS reçues",
+        "lastSequence": "Dernière séquence"
+      },
+      "notConfigured": {
+        "title": "Le simulateur n'est pas configuré",
+        "description": "Définissez ces deux variables dans webapp/apps/frontend/.env, à partir de .env.example, puis relancez le dashboard :",
+        "localOnly": "Réservé au développement local : leur valeur est lisible dans la page servie."
+      },
+      "errors": {
+        "unreachable": {
+          "title": "Renderer injoignable",
+          "description": "La connexion n'a pas pu s'ouvrir. Vérifiez que le renderer est lancé et que son adresse est la bonne."
+        },
+        "closed": {
+          "title": "Connexion interrompue",
+          "description": "Le renderer a fermé la connexion sans donner de motif (code {code}). Il s'est peut-être arrêté."
+        },
+        "invalidSettings": {
+          "title": "Configuration inutilisable",
+          "description": "L'adresse du renderer doit être une URL ws:// ou wss:// que le navigateur accepte depuis cette page, et le token doit être en ASCII, de 255 octets au plus."
+        },
+        "invalidMessage": {
+          "title": "Message invalide reçu du renderer",
+          "reasons": {
+            "wrong_size": "La taille du message ne correspond pas à son type.",
+            "wrong_type": "Le message n'est pas binaire.",
+            "unsupported_version": "La version de protocole retenue n'est pas supportée.",
+            "geometry_mismatch": "La géométrie reçue n'est pas celle attendue.",
+            "invalid_value": "Le message contient une valeur interdite.",
+            "unexpected_message": "Ce type de message est inconnu, ou n'était pas attendu à ce moment."
+          }
+        },
+        "codes": {
+          "malformedMessage": "Message malformé",
+          "frameTooLarge": "Frame trop grande pour le tampon",
+          "geometryMismatch": "Géométrie incohérente avec le registre",
+          "authenticationRefused": "Authentification refusée",
+          "authenticationTimeout": "Délai d'authentification dépassé",
+          "unsupportedVersion": "Version de protocole non supportée",
+          "outOfMemory": "Allocation mémoire impossible",
+          "connectionReplaced": "Connexion remplacée par une plus récente",
+          "unknownDevice": "Device inconnu ou révoqué",
+          "leaseExpired": "Bail expiré : le renderer a perdu le contact avec la plateforme",
+          "unknown": "Erreur inconnue"
+        }
+      }
     }
   },
   "validation": {
@@ -117,7 +181,8 @@
     "platform": "Plateforme",
     "devices": "Devices",
     "renderers": "Renderers",
-    "scenes": "Scènes"
+    "scenes": "Scènes",
+    "simulator": "Simulateur"
   },
   "app": {
     "name": "Matrix Led SSR",
