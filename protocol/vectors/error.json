@@ -75,6 +75,11 @@
       "name": "code 0",
       "hex": "06000000",
       "reject": "invalid_value"
+    },
+    {
+      "name": "code 0 and text shorter than msg_len",
+      "hex": "06000500",
+      "reject": "wrong_size"
     }
   ]
 }

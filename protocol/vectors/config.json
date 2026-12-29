@@ -80,6 +80,11 @@
       "reject": "unsupported_version"
     },
     {
+      "name": "version 2 with another size",
+      "hex": "0202aabb",
+      "reject": "unsupported_version"
+    },
+    {
       "name": "target_fps of 0",
       "hex": "02014000200080000a00",
       "reject": "invalid_value"
