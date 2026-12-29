@@ -3,10 +3,8 @@ import { rendererEndpointsValidator } from '#validators/renderer'
 import { test } from '@japa/runner'
 
 /**
- * Nothing writes `renderers.endpoints` until the control plane lands (#21), so
- * these tests are what makes "bounded and validated before persistence"
- * (docs/adr/0016-transports-declares-par-le-renderer.md) an actual check
- * rather than an intention.
+ * The list a renderer declares in `renderer.hello`, bounded and validated before
+ * persistence (docs/adr/0016-transports-declares-par-le-renderer.md).
  */
 async function accepts(endpoints: unknown) {
   await rendererEndpointsValidator.validate(endpoints)

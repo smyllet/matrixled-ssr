@@ -1,3 +1,4 @@
+import { RegistrySync } from '#control_plane/registry_sync'
 import { RendererConnections } from '#control_plane/renderer_connections'
 import type { ApplicationService } from '@adonisjs/core/types'
 
@@ -15,5 +16,17 @@ export default class ControlPlaneProvider {
 
   register() {
     this.app.container.singleton(RendererConnections, () => new RendererConnections())
+
+    /**
+     * The reader is imported once the application asks for it: it pulls in the
+     * models, and `User` captures the hash service when it is evaluated, which
+     * only exists after the boot.
+     */
+    this.app.container.singleton(RegistrySync, async (resolver) => {
+      const connections = await resolver.make(RendererConnections)
+      const reader = await import('#control_plane/registry_reader')
+
+      return new RegistrySync(connections, reader)
+    })
   }
 }

@@ -3,10 +3,12 @@ import {
   DEVICE_DEFAULT_CHAIN_LENGTH,
   DEVICE_DEFAULT_OFFLINE_GRACE,
 } from '#constants/device'
+import { RegistrySync } from '#control_plane/registry_sync'
 import DeviceCreated from '#events/device_created'
 import DeviceCredentialRotated from '#events/device_credential_rotated'
 import DeviceDeleted from '#events/device_deleted'
 import DeviceUpdated from '#events/device_updated'
+import RendererOfflineException from '#exceptions/renderer_offline_exception'
 import Device from '#models/device'
 import Renderer from '#models/renderer'
 import Scene from '#models/scene'
@@ -17,6 +19,7 @@ import { isDisplayable, type Geometry } from '#shared/geometry'
 import { deviceGeometryValidator } from '#validators/device'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { errors } from '@vinejs/vine'
 
 /**
@@ -42,7 +45,8 @@ export class DeviceService {
   constructor(
     protected tokenService: TokenService,
     protected rendererService: RendererService,
-    protected sceneService: SceneService
+    protected sceneService: SceneService,
+    protected registrySync: RegistrySync
   ) {}
 
   async getVisibleDevices(userId: string) {
@@ -221,19 +225,31 @@ export class DeviceService {
      */
     const modified = device.$isDirty
 
-    await device.save()
-
     if (modified) {
-      DeviceUpdated.dispatch(device)
+      const previousRendererId = await db.transaction(async (trx) => {
+        const rendererId = await this.lockAssignment(device, trx)
+
+        await device.useTransaction(trx).save()
+
+        return rendererId
+      })
+
+      DeviceUpdated.dispatch(device, previousRendererId)
     }
 
     return device
   }
 
   async deleteDevice(device: Device) {
-    await device.delete()
+    const previousRendererId = await db.transaction(async (trx) => {
+      const rendererId = await this.lockAssignment(device, trx)
 
-    DeviceDeleted.dispatch(device)
+      await device.useTransaction(trx).delete()
+
+      return rendererId
+    })
+
+    DeviceDeleted.dispatch(device, previousRendererId)
   }
 
   /**
@@ -241,21 +257,51 @@ export class DeviceService {
    * which is what makes this the answer to a leak, and how a simulator gets a
    * usable token when none can be read back (ADR-0021).
    *
-   * The event goes out before the secret is returned, the order ADR-0021
-   * requires. Forwarding it to the renderer and refusing when that renderer is
-   * offline wait for the control plane (#26, #27).
+   * Refused while the renderer cannot be told: a secret it does not know would
+   * only destroy the previous one. Otherwise the renderer is sent the new hash
+   * before the secret is returned, the order ADR-0021 requires.
+   *
+   * Should that sync fail, the secret is returned all the same. The previous one
+   * is already gone, and the renderer learns the new hash when it reconnects.
    */
   async rotateCredential(device: Device) {
+    /**
+     * Hashed before the transaction, which holds a lock on the row.
+     */
     const credential = await this.tokenService.issue('device')
 
-    device.tokenPrefix = credential.prefix
-    device.tokenHash = credential.hash
+    const rendererId = await db.transaction(async (trx) => {
+      const assigned = await this.lockAssignment(device, trx)
 
-    await device.save()
+      if (!this.registrySync.canReach(assigned)) throw new RendererOfflineException()
 
-    DeviceCredentialRotated.dispatch(device)
+      device.tokenPrefix = credential.prefix
+      device.tokenHash = credential.hash
+
+      await device.useTransaction(trx).save()
+
+      return assigned
+    })
+
+    await this.registrySync.sync(rendererId)
+
+    DeviceCredentialRotated.dispatch(device, rendererId)
 
     return { device, token: credential.token }
+  }
+
+  /**
+   * Locks the stored device and returns the renderer it is assigned to. The
+   * instance in hand may predate a concurrent move, and the renderer that move
+   * chose would then never hear about this change.
+   */
+  private async lockAssignment(device: Device, trx: TransactionClientContract) {
+    const stored = await Device.query({ client: trx })
+      .where('id', device.id)
+      .forUpdate()
+      .firstOrFail()
+
+    return stored.rendererId
   }
 
   /**

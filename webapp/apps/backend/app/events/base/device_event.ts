@@ -8,8 +8,24 @@ import type Device from '#models/device'
  * queried through. Read what you need synchronously.
  */
 export default abstract class DeviceEvent extends DomainEvent {
-  constructor(public device: Device) {
+  /**
+   * The renderers this change concerns. Unlike `device`, copied when the event
+   * is created.
+   */
+  readonly rendererIds: readonly string[]
+
+  /**
+   * `previousRendererId` is the renderer the stored row named right before the
+   * change. It differs from the one `device` carries when the device moved, or
+   * when a concurrent request moved it after `device` was loaded.
+   */
+  constructor(
+    public device: Device,
+    previousRendererId: string = device.rendererId
+  ) {
     super()
+
+    this.rendererIds = [...new Set([previousRendererId, device.rendererId])]
   }
 
   get userId() {

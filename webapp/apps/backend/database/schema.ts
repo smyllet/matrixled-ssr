@@ -6,7 +6,7 @@
 
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
-import type { RendererEndpoints } from '#validators/renderer'
+import type { RendererCapabilities, RendererEndpoints } from '#validators/renderer'
 import type { SceneConfig } from '#validators/scene'
 
 export class DeviceSchema extends BaseModel {
@@ -99,7 +99,7 @@ export class RendererSchema extends BaseModel {
   ] as const
   $columns = RendererSchema.$columns
   @column()
-  declare capabilities: any | null
+  declare capabilities: RendererCapabilities | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column({ prepare: (value) => (value === null ? null : JSON.stringify(value)) })

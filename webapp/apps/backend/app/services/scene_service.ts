@@ -6,6 +6,7 @@ import Device from '#models/device'
 import Scene from '#models/scene'
 import { isDisplayable, type Geometry } from '#shared/geometry'
 import { sceneGeometryValidator, type SceneConfig } from '#validators/scene'
+import db from '@adonisjs/lucid/services/db'
 import { errors } from '@vinejs/vine'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
@@ -151,16 +152,23 @@ export class SceneService {
      * a change to those rows that nothing else would announce: read them
      * before they lose the link, so the dashboards holding them refetch and
      * the control plane hears about a device that just went to a black screen.
+     *
+     * The lock keeps another device from being given this scene between the
+     * two: it would be detached without being announced.
      */
-    const detached = await Device.query().where('scene_id', scene.id)
+    const detachedIds = await db.transaction(async (trx) => {
+      await Scene.query({ client: trx }).where('id', scene.id).forUpdate()
 
-    await scene.delete()
+      const devices = await Device.query({ client: trx }).where('scene_id', scene.id)
+
+      await scene.useTransaction(trx).delete()
+
+      return devices.map((device) => device.id)
+    })
 
     SceneDeleted.dispatch(scene)
 
-    for (const device of detached) {
-      await device.refresh()
-
+    for (const device of await Device.query().whereIn('id', detachedIds)) {
       DeviceUpdated.dispatch(device)
     }
   }
