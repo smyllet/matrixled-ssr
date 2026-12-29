@@ -7,7 +7,8 @@
 > Une version antérieure de ce document présentait des budgets comme des « benchmarks ». Aucun n'avait été
 > relevé. Un chiffre inventé est pire qu'un chiffre absent : il empêche de constater qu'on ne sait pas.
 >
-> **À ce jour, ce document ne contient aucune valeur mesurée.**
+> **À ce jour, la seule valeur mesurée est la fréquence de rafraîchissement de la dalle**, dont la méthode est dans
+> [HARDWARE.md](HARDWARE.md#fréquence-de-rafraîchissement).
 
 ## Bande passante — calculé
 
@@ -89,7 +90,8 @@ C'est l'élément qui rend 30 FPS crédible côté device, et il ne relève pas 
 
 Le rafraîchissement d'une dalle HUB75 n'est pas un événement : c'est une **charge de fond permanente**. Protomatter
 recompose l'image en permanence par modulation temporelle — la profondeur de couleur se paie en temps de
-rafraîchissement, et le firmware V1 tournait à `bitDepth = 6`. Cette charge coexiste avec la pile WiFi et le
+rafraîchissement : mesuré, 83 à 84 Hz à 6 bits, 157 à 158 Hz à 5 bits, la valeur retenue
+([méthode](HARDWARE.md#fréquence-de-rafraîchissement)). Cette charge coexiste avec la pile WiFi et le
 parsing du protocole.
 
 Répartition **cible** sur les deux cœurs de l'ESP32-S3 :

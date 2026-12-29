@@ -63,8 +63,27 @@ Adafruit indiquant qu'il peut être relié à la broche 8 ou 16 du connecteur HU
 Le dernier paramètre active le double tampon. Le firmware actuel le met à `true` : une frame n'apparaît qu'une
 fois entière.
 
-`bitDepth = 6` est un compromis entre profondeur de couleur et fréquence de rafraîchissement : Protomatter
-recompose l'image par modulation temporelle, et chaque bit supplémentaire coûte du temps de rafraîchissement.
+Le firmware actuel remplace aussi `bitDepth = 6` par 5.
+
+### Fréquence de rafraîchissement
+
+Protomatter recompose l'image par modulation temporelle : chaque bit de couleur supplémentaire double à peu près la
+durée d'un balayage. Mesuré le 29 décembre 2026 sur la MatrixPortal S3 et une dalle 64×32 en balayage 1/16, pendant la
+réception de 30 FPS en WiFi :
+
+| `bitDepth` | Rafraîchissement | Frames reçues | À l'œil |
+|------------|------------------|---------------|---------|
+| 6 | 83 à 84 Hz | 30 par seconde | Balayage visible, ligne par ligne |
+| **5** (retenu) | 157 à 158 Hz | 30 par seconde | Balayage moins visible, mais encore perceptible |
+
+Les fréquences viennent du journal série, par relevés de 5 s, la carte étant branchée au PC et la dalle non alimentée :
+c'est la carte qui rythme le balayage. L'observation à l'œil a été faite ensuite, dalle alimentée.
+
+Passer de 6 à 5 bits ne retire que des nuances de vert, le canevas n'ayant que 5 bits pour le rouge et le bleu
+([Perte de couleur](#perte-de-couleur)).
+
+**Limite connue** : le balayage reste légèrement visible à 5 bits. Descendre à 4 bits retirerait la moitié des niveaux
+de chaque couleur, et n'a pas été essayé.
 
 ## Alimentation
 
@@ -145,8 +164,8 @@ Les versions, exactes, sont dans [`firmware/platformio.ini`](../firmware/platfor
 
 Le canevas de Protomatter est en **RGB565** : 5 bits pour le rouge et le bleu, 6 pour le vert, alors que le protocole
 en transporte 8. La luminosité s'applique donc sur les 8 bits, **avant** la réduction. L'inverse perdrait encore des
-niveaux. Une luminosité basse réduit quand même le nombre de teintes visibles : à 128, un canal rouge ou bleu
-n'a plus que 17 niveaux.
+niveaux. Avec `bitDepth = 5`, la dalle n'affiche aussi que 5 bits de vert. Une luminosité basse réduit encore le
+nombre de teintes visibles : à 128, un canal n'a plus que 17 niveaux.
 
 ### Client WebSocket
 

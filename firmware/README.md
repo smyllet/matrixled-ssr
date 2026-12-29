@@ -77,8 +77,11 @@ Un démarrage normal donne :
 [renderer] Connecting to ws://192.168.1.10:8889/
 [renderer] Connected, DEVICE_HELLO sent, waiting for CONFIG
 [renderer] CONFIG received: 64x32, brightness 128, 30 FPS
-[display] 150 frames in 5.0 s
+[display] 150 frames in 5.0 s, panel refreshed at 157 Hz
 ```
+
+La dernière ligne se répète toutes les 5 s. Elle distingue les frames reçues du renderer et la fréquence à laquelle
+la carte balaie la dalle, qui n'en dépend pas : voir [HARDWARE.md](../docs/HARDWARE.md#fréquence-de-rafraîchissement).
 
 Les premières lignes manquent si le moniteur s'ouvre trop tard. Ni le token ni le mot de passe n'y figurent.
 

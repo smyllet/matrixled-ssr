@@ -54,7 +54,8 @@ constexpr uint8_t kClockPin = 2;
 constexpr uint8_t kLatchPin = 47;
 constexpr uint8_t kOutputEnablePin = 14;
 constexpr uint8_t kStatusPixelPin = 4;
-constexpr uint8_t kBitDepth = 6;
+// 6 would only add shades of green, for half the refresh rate: see docs/HARDWARE.md.
+constexpr uint8_t kBitDepth = 5;
 
 class RendererSocket : public WebSocketsClient {
  public:
@@ -151,6 +152,12 @@ void logRendererError(const ErrorMessage &error) {
   Serial.println("\"");
 }
 
+void restartCounters() {
+  frameCount = 0;
+  matrix.getFrameCount();  // Reading it resets it.
+  frameCountStartedAt = millis();
+}
+
 void onMessage(const uint8_t *data, size_t size) {
   const Outcome outcome = session.receive(data, size, matrix.getBuffer());
   if (outcome.redrawn) matrix.show();
@@ -161,8 +168,7 @@ void onMessage(const uint8_t *data, size_t size) {
       Serial.printf("[renderer] CONFIG received: %ux%u, brightness %u, %u FPS\n", config.width,
                     config.height, config.brightness, config.targetFps);
       if (phase == Phase::Handshake) {
-        frameCount = 0;
-        frameCountStartedAt = millis();
+        restartCounters();
         enter(Phase::Displaying, kGreen);
       }
       break;
@@ -216,10 +222,12 @@ void sendHello() {
 void logFrames() {
   const uint32_t elapsed = millis() - frameCountStartedAt;
   if (elapsed < kFrameLogIntervalMs) return;
-  Serial.printf("[display] %lu frames in %.1f s\n", static_cast<unsigned long>(frameCount),
-                elapsed / 1000.0);
-  frameCount = 0;
-  frameCountStartedAt = millis();
+  // Protomatter calls "frame" one full scan of the panel, whatever it displays.
+  const uint32_t refreshes = matrix.getFrameCount();
+  Serial.printf("[display] %lu frames in %.1f s, panel refreshed at %.0f Hz\n",
+                static_cast<unsigned long>(frameCount), elapsed / 1000.0,
+                refreshes * 1000.0 / elapsed);
+  restartCounters();
 }
 
 void setup() {
