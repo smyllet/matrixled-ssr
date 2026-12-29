@@ -1,3 +1,7 @@
+# Pinned to the name Compose already derived from the folder: a clone or a git
+# worktree in another folder then shares this project and its data volume.
+name: matrixled-ssr
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -7,7 +11,9 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-matrixled}
       POSTGRES_DB: ${DB_DATABASE:-matrixled}
     ports:
-      - '${DB_PORT:-5432}:5432'
+      # 5433 leaves the default PostgreSQL port to other projects. Bound to
+      # 127.0.0.1: the known password must not be reachable from the network.
+      - '127.0.0.1:${DB_PORT:-5433}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
       # Runs on an empty volume only: `docker compose down -v` to replay it.

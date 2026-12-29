@@ -38,15 +38,16 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 
 | Composant | État |
 |-----------|------|
-| API AdonisJS — authentification, CRUD | Partiel |
-| Dashboard Nuxt | Partiel |
+| API AdonisJS — authentification, CRUD devices / scènes / renderers, bootstrap device | En place |
+| Canal de contrôle renderer ↔ Adonis | Partiel : connexion et présence, pas encore les messages |
+| Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
 | Renderer Go | À écrire |
 | Firmware | À écrire |
 | Simulateur | À écrire |
 
-Le code actuel est en avance sur rien et en retard sur les specs : celles-ci décrivent la cible, et
-[DATA-MODEL.md](docs/DATA-MODEL.md) documente l'écart avec le schéma existant.
+Le code est en retard sur les specs : celles-ci décrivent la cible. L'écart se lit dans les
+[issues](https://github.com/smyllet/matrixled-ssr/issues), et dans les notes « État actuel » des specs concernées.
 
 ## Documentation
 
@@ -57,7 +58,7 @@ Commencer par le [glossaire](docs/GLOSSARY.md) puis l'[architecture](docs/ARCHIT
 | [GLOSSARY.md](docs/GLOSSARY.md) | Vocabulaire — un terme, un sens |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topologie, responsabilités, frontière de confiance |
 | [adr/](docs/adr/) | Les décisions, avec les alternatives écartées |
-| [DATA-MODEL.md](docs/DATA-MODEL.md) | Renderer / Device / Scene, migration |
+| [DATA-MODEL.md](docs/DATA-MODEL.md) | Renderer / Device / Scene, credentials |
 | [PROTOCOL-DEVICE.md](docs/PROTOCOL-DEVICE.md) | Protocole binaire renderer ↔ device |
 | [PROTOCOL-CONTROL.md](docs/PROTOCOL-CONTROL.md) | Protocole de contrôle renderer ↔ Adonis |
 | [SELF-HOSTING.md](docs/SELF-HOSTING.md) | Contrat d'un renderer tiers |
@@ -84,7 +85,7 @@ qu'on puisse rouvrir un choix en lisant un fichier plutôt qu'en refaisant l'ana
 Prérequis : Node 24+, pnpm 10+, Docker.
 
 ```bash
-docker compose up -d          # PostgreSQL
+docker compose up -d          # PostgreSQL, sur 127.0.0.1:5433
 
 cd webapp
 pnpm install

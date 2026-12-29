@@ -40,7 +40,7 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 
 **There is no `package.json` at the repository root.** Everything lives under `webapp/`, a pnpm + Turbo
 workspace. Run every command from `webapp/` — the only exception is `docker compose up -d`, which starts
-PostgreSQL from the `compose.yml` at the root and is a prerequisite to everything below.
+PostgreSQL from the `compose.yml` at the root, on `127.0.0.1:5433`, and is a prerequisite to everything below.
 
 ```bash
 cd webapp
@@ -58,7 +58,8 @@ pnpm format:check  # reports, exits 1 — this is what CI runs
 The frontend's `typecheck` runs `nuxt typecheck` (vue-tsc), which checks `.vue` templates as well as scripts —
 that is what makes the end-to-end type safety below an actual check rather than a promise. It compiles the
 backend sources the Tuyau registry pulls in, so it is a second, stricter reading of part of the backend too.
-`.github/workflows/ci.yml` runs these four commands on every pull request. A green CI does not say the Nuxt app
+`.github/workflows/ci.yml` runs these four commands on every pull request, and fails when a committed generated
+file (see below) is out of date. A green CI does not say the Nuxt app
 *works* — there is no frontend test suite — but it does say it compiles.
 
 ### Backend

@@ -85,7 +85,7 @@ réduites à un identifiant : le dashboard relit ensuite la ressource par l'API 
 | Nuxt | 3000 | Navigateur |
 | AdonisJS | 3333 | Navigateur, renderers, devices |
 | Renderer — WebSocket device | 8889 | Devices du réseau |
-| PostgreSQL | 5432 | Adonis uniquement |
+| PostgreSQL (développement) | 5433 | Adonis uniquement |
 
 Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre sert à ses devices.
 

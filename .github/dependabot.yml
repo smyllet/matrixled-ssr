@@ -1,0 +1,56 @@
+version: 2
+updates:
+  # Actions are pinned by commit SHA: Dependabot updates the SHA and the version
+  # comment next to it, in a single grouped pull request.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+
+  # Minor and patch updates are grouped, so that packages released together are
+  # upgraded together. Each major gets its own pull request: it needs a review.
+  - package-ecosystem: npm
+    directory: /webapp
+    schedule:
+      interval: weekly
+    # Same quarantine as minimumReleaseAge in webapp/pnpm-workspace.yaml.
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+    groups:
+      adonisjs:
+        patterns: ['@adonisjs/*', '@vinejs/*', '@japa/*', '@tuyau/*']
+        update-types: [minor, patch]
+      frontend:
+        patterns:
+          - nuxt
+          - '@nuxt/*'
+          - '@nuxtjs/*'
+          - shadcn-nuxt
+          - vue
+          - vue-router
+          - vue-tsc
+          - '@vueuse/*'
+          - reka-ui
+          - tailwindcss
+          - '@tailwindcss/*'
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      # Types follow the Node major in .nvmrc, upgraded on purpose.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
