@@ -33,7 +33,10 @@ async function rotateCredential() {
 
   if (error) {
     rotationError.value =
-      validationMessage(error) ?? t('dialogs.rotateDeviceCredential.failure.unknownDescription')
+      errorCode(error) === 'E_RENDERER_OFFLINE'
+        ? t('dialogs.rotateDeviceCredential.failure.rendererOffline')
+        : (validationMessage(error) ??
+          t('dialogs.rotateDeviceCredential.failure.unknownDescription'))
     return
   }
 

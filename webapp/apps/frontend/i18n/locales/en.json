@@ -342,6 +342,7 @@
       "done": "Done",
       "failure": {
         "title": "Rotation failed",
+        "rendererOffline": "The renderer of this device is offline, so it cannot learn a new token. The current token still works. Try again once the renderer is online.",
         "unknownDescription": "An unknown error occurred while trying to rotate the token."
       }
     },

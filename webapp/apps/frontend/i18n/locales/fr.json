@@ -342,6 +342,7 @@
       "done": "Terminé",
       "failure": {
         "title": "Échec de la régénération",
+        "rendererOffline": "Le renderer de ce device est hors ligne et ne peut pas apprendre un nouveau token. Le token actuel reste valable. Réessayez une fois le renderer en ligne.",
         "unknownDescription": "Une erreur inconnue s'est produite lors de la tentative de régénération du token."
       }
     },
