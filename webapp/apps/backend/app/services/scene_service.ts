@@ -127,17 +127,31 @@ export class SceneService {
      */
     const modified = scene.$isDirty
 
-    await scene.save()
-
     /**
-     * Incremented in SQL rather than read-modify-written in JS: two patches
-     * racing on the same scene would both read the same version and write the
-     * same successor, and the lost bump leaves every renderer serving a stale
-     * scene until the next change. Reload so the response carries the version
-     * the database settled on.
+     * The content and its version are committed together: a registry read in
+     * between would send the new content under the old version.
+     *
+     * The version is incremented in SQL rather than read-modify-written in JS:
+     * two patches racing on the same scene would both read the same version and
+     * write the same successor, and the lost bump leaves every renderer serving
+     * a stale scene until the next change.
      */
     if (modified) {
-      await Scene.query().where('id', scene.id).increment('version', 1)
+      try {
+        await db.transaction(async (trx) => {
+          await scene.useTransaction(trx).save()
+          await Scene.query({ client: trx }).where('id', scene.id).increment('version', 1)
+        })
+      } finally {
+        /**
+         * Lucid leaves the instance bound to the transaction once it is over.
+         */
+        scene.$trx = undefined
+      }
+
+      /**
+       * Reload so the response carries the version the database settled on.
+       */
       await scene.refresh()
 
       SceneUpdated.dispatch(scene)

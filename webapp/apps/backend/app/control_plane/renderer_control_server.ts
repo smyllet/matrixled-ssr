@@ -381,6 +381,11 @@ export function createServerWithRendererControl(
       const services = await ready.catch(() => null)
 
       do {
+        /**
+         * The container resolves a class listener asynchronously: a sync
+         * triggered just now may not have been queued yet.
+         */
+        await new Promise((resolve) => setImmediate(resolve))
         await Promise.allSettled([...writes.values(), ...checks])
         await services?.registrySync.idle()
       } while (writes.size > 0 || checks.size > 0)

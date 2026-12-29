@@ -10,6 +10,13 @@ import type { Infer } from '@vinejs/vine/types'
 const name = () => vine.string().minLength(3).maxLength(100)
 
 /**
+ * Text PostgreSQL can store: it refuses a NUL, and jsonb a lone surrogate.
+ * Neither belongs in an identifier or an address, and letting one through would
+ * read as a database failure, which the renderer retries forever.
+ */
+const printable = () => vine.string().regex(/^\P{C}+$/u)
+
+/**
  * The transports a renderer announces itself on, bounded before persistence:
  * it is untrusted input, and Adonis cannot probe a NATed renderer to check
  * what it claims (docs/adr/0016-transports-declares-par-le-renderer.md).
@@ -24,8 +31,7 @@ const name = () => vine.string().minLength(3).maxLength(100)
 const rendererEndpoints = () =>
   vine
     .array(
-      vine
-        .string()
+      printable()
         .maxLength(RENDERER_ENDPOINT_MAXIMUM_LENGTH)
         .url({ protocols: ['ws', 'wss'], require_protocol: true, require_tld: false })
     )
@@ -40,13 +46,6 @@ const rendererEndpoints = () =>
 export const rendererEndpointsValidator = vine.create(rendererEndpoints())
 
 export type RendererEndpoints = Infer<ReturnType<typeof rendererEndpoints>>
-
-/**
- * Text PostgreSQL can store: it refuses a NUL, and jsonb a lone surrogate.
- * Neither belongs in an identifier, and letting one through would read as a
- * database failure, which the renderer retries forever.
- */
-const printable = () => vine.string().regex(/^\P{C}+$/u)
 
 /**
  * Strict: the message is JSON, where a number has no reason to be a string.
