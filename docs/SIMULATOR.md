@@ -11,7 +11,8 @@ les frames reçues sur un canvas.
 
 La page `/simulator` du dashboard se connecte à un renderer, envoie `DEVICE_HELLO` et affiche les frames
 reçues, `FULL_FRAME` et `DELTA_FRAME`, avec la phase de la connexion, la géométrie, la luminosité, la cadence, les FPS
-reçues, la dernière séquence et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se déclare toujours en 64×32.
+reçues, la dernière séquence et la dernière erreur. La luminosité est affichée, pas appliquée à l'image. La page se
+déclare toujours en 64×32.
 
 Elle ne fait pas encore le reste de cette spec : choix du device, bootstrap et rotation du credential,
 `STATUS_UPDATE`, octets reçus et journal des messages. Elle ne se reconnecte pas seule.

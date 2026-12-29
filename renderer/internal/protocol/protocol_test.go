@@ -102,12 +102,17 @@ func TestVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != len(codecs) {
-		t.Fatalf("found %d vector files, want %d", len(files), len(codecs))
+	// The renderer does not send this message yet (#35).
+	withoutCodec := map[string]bool{"delta_frame.json": true}
+	if want := len(codecs) + len(withoutCodec); len(files) != want {
+		t.Fatalf("found %d vector files, want %d", len(files), want)
 	}
 
 	for _, path := range files {
 		file := filepath.Base(path)
+		if withoutCodec[file] {
+			continue
+		}
 		codec, ok := codecs[file]
 		if !ok {
 			t.Fatalf("no codec for %s", file)
