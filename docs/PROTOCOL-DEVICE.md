@@ -104,8 +104,9 @@ Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`,
 Un message de plus de 1 024 octets est refusé avec `ERROR 0x01` à tout moment, avant tout autre contrôle. Aucune
 version de `DEVICE_HELLO` ne peut donc dépasser cette taille.
 
-Un renderer qui n'a encore reçu aucun registre répond `503` à l'ouverture. Il ne connaît aucun device, et un
-`ERROR 0x04` arrêterait pour de bon ceux qui sont valides : le device réessaie, comme pour un renderer injoignable.
+Un renderer qui n'a aucun registre, ni reçu ni relu de son disque, répond `503` à l'ouverture. Il ne connaît aucun
+device, et un `ERROR 0x04` arrêterait pour de bon ceux qui sont valides : le device réessaie, comme pour un renderer
+injoignable.
 
 ### Authentification
 
@@ -153,6 +154,8 @@ Le droit de recevoir des frames est un **bail**, borné par l'`offlineGrace` du 
 ([ADR-0015](adr/0015-bail-de-session-device.md)). Quand le renderer est resté sans contact avec la plateforme
 plus longtemps que cette durée, il ferme la connexion avec `ERROR 0x0A`, **y compris une connexion établie de
 longue date**. Les reconnexions sont ensuite refusées avec le même code tant que le contact n'est pas rétabli.
+Le token est vérifié d'abord : un token faux reçoit `ERROR 0x04`, bail expiré ou non. Ce qui compte comme contact est défini
+par le [protocole de contrôle](PROTOCOL-CONTROL.md#le-contact-et-le-bail).
 
 `0x0A` n'est ni `0x04` ni `0x09` : le token reste valide, c'est le renderer qui n'est plus en mesure de
 l'affirmer.

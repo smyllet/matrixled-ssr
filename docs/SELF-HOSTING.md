@@ -99,7 +99,10 @@ Un renderer conforme doit :
   l'`offlineGrace` est dépassé depuis cet horodatage — **connexions établies comprises**
   ([ADR-0015](adr/0015-bail-de-session-device.md)). Cet horodatage doit survivre à un redémarrage : sinon
   relancer le renderer remet le bail à zéro, et la borne ne borne plus rien
-  ([ADR-0008](adr/0008-renderer-autonome.md)).
+  ([ADR-0008](adr/0008-renderer-autonome.md)). [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#le-contact-et-le-bail) définit
+  ce qui compte comme contact, et le comportement face à une horloge qui recule ;
+- ne servir un état enregistré qu'à la plateforme et au renderer pour lesquels il l'a été : changer l'un ou l'autre
+  repart sans état.
 
 ## Fonctionnement hors ligne
 
@@ -120,6 +123,19 @@ mètres de son serveur.
 La seule extinction admise est l'**expiration du bail** ([ADR-0015](adr/0015-bail-de-session-device.md)), et
 elle ne s'y substitue pas : son défaut de sept jours dépasse toute panne réaliste. Une dalle qui s'éteint au
 bout de quelques minutes de coupure est un renderer mal configuré, pas un renderer conforme.
+
+### L'état local du renderer fourni
+
+Le [renderer Go](../renderer/README.md) garde dans un fichier JSON le dernier registre appliqué et la date du dernier
+contact. `RENDERER_STATE_FILE` en donne l'emplacement ; par défaut, `matrixled-renderer/state.json` dans le dossier de
+configuration de l'utilisateur, `~/.config` sous Linux.
+
+- Le fichier contient des **empreintes de tokens** : il est lisible par son seul propriétaire (`0600`). Ne pas le
+  partager, ni le joindre à un rapport de bug.
+- **Dans un conteneur, monter le dossier** sur un volume, pas le fichier seul : il est remplacé par renommage. Sans volume,
+  recréer le conteneur pendant une panne éteint les dalles.
+- Un fichier par renderer : deux renderers qui partagent le même s'écrasent l'un l'autre.
+- Le supprimer est sans danger quand la plateforme répond : il est réécrit au registre suivant.
 
 ## Le renderer par défaut est multi-tenant
 
