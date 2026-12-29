@@ -39,7 +39,7 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Composant | État |
 |-----------|------|
 | API AdonisJS — authentification, CRUD devices / scènes / renderers, bootstrap device | En place |
-| Canal de contrôle renderer ↔ Adonis | Partiel : connexion et présence, pas encore les messages |
+| Canal de contrôle renderer ↔ Adonis | Partiel : connexion, présence, `renderer.hello` et `sync.full`. Ni `device.status`, ni `renderer.metrics`, ni négociation de capacités |
 | Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
 | Renderer Go | Minimal : une scène animée codée en dur, un seul device dont le token vient de la configuration locale. Ni plan de contrôle, ni `DELTA_FRAME` |

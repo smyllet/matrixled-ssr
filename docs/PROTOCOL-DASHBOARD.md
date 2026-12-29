@@ -96,10 +96,10 @@ Les services émettent donc toujours, sans se demander qui écoute : **c'est le 
 diffusion**. Un événement portant un propriétaire part sur son canal, un événement sans propriétaire part sur
 `platform`.
 
-Ce canal **n'a aucun producteur aujourd'hui** : `RendererPolicy` interdit `patch`, `delete` et `rotateToken`
-sur un renderer sans propriétaire — il s'administre depuis la console, pas depuis le dashboard. Il existe parce
-que le modèle de visibilité l'exige, et parce que `status` et `lastSeenAt`, déjà exposés par le transformer,
-bougeront avec #47.
+Aujourd'hui, seul `renderer.updated` y passe, pour le renderer de la plateforme : sa présence (ouverture, heartbeat
+et fermeture de sa connexion de contrôle) et un `renderer.hello` qui change ce qu'il déclare. Le dashboard ne peut ni
+le modifier, ni le supprimer, ni renouveler son token : `RendererPolicy` l'interdit sur un renderer sans
+propriétaire, il s'administre depuis la console. L'état observé des devices, lui, reste à faire (#47).
 
 Une règle d'autorisation cassée laisserait un utilisateur s'abonner au canal d'un autre : même réduites à des
 identifiants, ce sont ses données. La règle vit donc dans un module testable indépendamment de son

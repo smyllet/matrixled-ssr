@@ -98,6 +98,7 @@ des deux côtés.
 
 Premier message après l'ouverture. Il porte la version et les capacités du renderer, et les
 adresses où ses devices peuvent le joindre. Tant qu'il n'est pas arrivé, Adonis n'envoie rien.
+Un second `renderer.hello` sur la même connexion est ignoré : un renderer dont les adresses changent se reconnecte.
 
 ```jsonc
 {
