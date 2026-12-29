@@ -18,10 +18,6 @@ affichée, pas appliquée à l'image.
 Elle ne fait pas encore le reste de cette spec : `STATUS_UPDATE`, part de `FULL` et de `DELTA`, octets reçus et journal
 des messages. Elle ne se reconnecte pas seule.
 
-Le renderer du dépôt n'a pas encore de client du plan de contrôle : il ne déclare aucune adresse à la plateforme et
-n'apprend pas les tokens. En attendant, la page s'arrête sur l'erreur qui le dit. Côté plateforme, le refus `409` d'une
-rotation quand le renderer est hors ligne n'est pas encore en place non plus.
-
 ### Lancer le renderer et le simulateur
 
 1. Démarrer le dashboard ([démarrage](../README.md#démarrage)), puis
@@ -130,6 +126,8 @@ n'apporterait qu'une exposition.
 
 La page ne demande qu'une rotation à la fois : la suivante attend la fin de la précédente, même annulée par
 « Déconnecter ». Sinon la plateforme pourrait les enregistrer dans le désordre et laisser la page avec un token mort.
+Reste le cas d'une demande abandonnée après 10 s sans réponse, que la plateforme peut encore enregistrer plus tard : le
+token de la page meurt, et un nouveau clic suffit.
 
 Deux effets à connaître. Cliquer sur « Connecter » **invalide l'onglet précédent** sur ce device, dont le token
 vient de mourir. Et le `token_prefix` change à chaque clic : il n'identifie donc pas ce device dans les journaux,
