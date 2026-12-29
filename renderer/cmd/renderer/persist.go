@@ -44,12 +44,14 @@ func keepSaved(ctx context.Context, file state.File, devices *device.Server, cha
 		case <-changed:
 		case <-ticker.C:
 		}
+		// Read before the state: what is applied during a save is saved by the next one.
+		stopping := ctx.Err() != nil
 		if registry, contact := devices.State(); registry != nil {
 			if err := file.Save(registry, contact); err != nil {
 				log.Error("state not saved, a restart would not know it", "file", file.Path, "reason", err)
 			}
 		}
-		if ctx.Err() != nil {
+		if stopping {
 			return
 		}
 	}

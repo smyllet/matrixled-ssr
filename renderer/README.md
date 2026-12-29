@@ -67,6 +67,11 @@ Le dernier registre et la date du dernier contact sont écrits dans `RENDERER_ST
 - Illisible, corrompu ou d'un format inconnu, il est ignoré : `saved state ignored` dans le journal, avec la raison.
 - Enregistré pour une autre `RENDERER_PLATFORM_URL` ou un autre préfixe de token, il est ignoré aussi, puis remplacé au
   premier registre reçu. Lancer deux renderers sur la même machine demande donc deux fichiers.
+- Après un arrêt brutal, le dernier contact relu peut dater de 5 minutes de trop, au plus : les baux en sont raccourcis
+  d'autant.
+- Le fichier porte la date de son écriture, pour reconnaître une horloge système qui a reculé. Une horloge avancée à tort
+  peut faire expirer un bail trop tôt, jusqu'au prochain contact.
+- Le temps pendant lequel la machine est en veille n'est pas compté sous Linux.
 - S'il ne peut pas être écrit, le service continue : `state not saved` dans le journal, et un nouvel essai 5 minutes plus
   tard au plus.
 

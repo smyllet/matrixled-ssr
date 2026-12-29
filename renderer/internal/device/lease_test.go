@@ -73,6 +73,8 @@ func TestLease(t *testing.T) {
 		h := start(t, testScenes, streaming)
 		c := h.connect(streaming["a"])
 		c.expectConfig(config(streaming["a"], testFPS))
+		// Frames would otherwise keep the test going forever.
+		defer time.AfterFunc(2*time.Minute, func() { c.conn.CloseNow() }).Stop()
 		c.expectError(protocol.CodeLeaseExpired)
 	})
 

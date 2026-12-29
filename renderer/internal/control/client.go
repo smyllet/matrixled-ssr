@@ -203,12 +203,13 @@ func (c *Client) receive(data []byte, upToDate *atomic.Bool) bool {
 		return false
 	}
 	received, err := registry.Decode(message.Payload)
-	upToDate.Store(err == nil)
 	if err != nil {
+		upToDate.Store(false)
 		log.Error("registry rejected, the current one is kept", "reason", err)
 		return false
 	}
 	c.Apply(received)
+	upToDate.Store(true)
 	log.Info("registry applied", "devices", len(received.Devices()), "scenes", received.SceneCount())
 	return true
 }

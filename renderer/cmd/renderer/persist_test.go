@@ -96,6 +96,14 @@ func TestRestart(t *testing.T) {
 
 	result, stop, logs := startRenderer(t, platform.URL, path)
 	logs.waitFor(t, "registry applied")
+	// Saved at once: a crash must not lose it.
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatal("the registry is not saved before the end")
+		}
+	}
 	stop()
 	if err := waitFor(t, "end of the renderer", result); err != nil {
 		t.Fatal(err)
@@ -155,20 +163,43 @@ func TestRestart(t *testing.T) {
 	})
 }
 
+func exampleRegistry(t *testing.T) *registry.Registry {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "protocol", "control", "sync_full.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message struct{ Payload json.RawMessage }
+	if err := json.Unmarshal(data, &message); err != nil {
+		t.Fatal(err)
+	}
+	r, err := registry.Decode(message.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestPlatformContact(t *testing.T) {
+	t.Run("32-5 an answered ping re-arms the leases of the devices", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			log := slog.New(slog.DiscardHandler)
+			devices := device.NewServer(device.Options{Log: log})
+			defer devices.Close()
+			platform := newPlatform(config{}, devices, func() {}, log)
+			platform.Apply(exampleRegistry(t))
+			time.Sleep(time.Hour)
+			platform.Contact()
+			if _, contact := devices.State(); time.Since(contact) != 0 {
+				t.Errorf("last contact %v ago", time.Since(contact))
+			}
+		})
+	})
+}
+
 func TestKeepSaved(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		data, err := os.ReadFile(filepath.Join("..", "..", "..", "protocol", "control", "sync_full.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var message struct{ Payload json.RawMessage }
-		if err := json.Unmarshal(data, &message); err != nil {
-			t.Fatal(err)
-		}
-		r, err := registry.Decode(message.Payload)
-		if err != nil {
-			t.Fatal(err)
-		}
+		r := exampleRegistry(t)
 		log := slog.New(slog.DiscardHandler)
 		devices := device.NewServer(device.Options{Log: log})
 		defer devices.Close()

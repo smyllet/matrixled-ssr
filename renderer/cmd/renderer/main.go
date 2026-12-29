@@ -79,22 +79,14 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	defer transport.CloseIdleConnections()
 	changed := make(chan struct{}, 1)
-	platform := &control.Client{
-		URL:   config.controlURL,
-		Token: config.token,
-		Hello: hello(config.endpoints),
-		Apply: func(r *registry.Registry) {
-			devices.Apply(r)
-			hasRegistry.Store(true)
-			select {
-			case changed <- struct{}{}:
-			default:
-			}
-		},
-		Contact:   devices.Contact,
-		Log:       log,
-		Transport: transport,
-	}
+	platform := newPlatform(config, devices, func() {
+		hasRegistry.Store(true)
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}, log)
+	platform.Transport = transport
 
 	// The first failure stops everything.
 	parent := ctx
@@ -106,7 +98,14 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 			fail(err)
 		}
 	})
-	running.Go(func() { keepSaved(ctx, file, devices, changed, log) })
+	// Stopped last, to save a registry received while everything else stops.
+	saving, stopSaving := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopSaving()
+	saved := make(chan struct{})
+	go func() {
+		defer close(saved)
+		keepSaved(saving, file, devices, changed, log)
+	}()
 	running.Go(func() {
 		err := platform.Run(ctx)
 		switch {
@@ -127,11 +126,29 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 		server.Close()
 	}
 	running.Wait()
+	stopSaving()
+	<-saved
 	// Asked to stop, the cause is that of the parent: a signal, not a failure.
 	if err := context.Cause(ctx); err != context.Cause(parent) {
 		return err
 	}
 	return nil
+}
+
+// newPlatform connects the devices to the platform. applied is called after each
+// registry.
+func newPlatform(config config, devices *device.Server, applied func(), log *slog.Logger) *control.Client {
+	return &control.Client{
+		URL:   config.controlURL,
+		Token: config.token,
+		Hello: hello(config.endpoints),
+		Apply: func(r *registry.Registry) {
+			devices.Apply(r)
+			applied()
+		},
+		Contact: devices.Contact,
+		Log:     log,
+	}
 }
 
 func hello(endpoints []string) control.Hello {
