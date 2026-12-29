@@ -138,8 +138,11 @@ diverts upgrades on that one path and leaves every other request to the router. 
 through it — `bin/server.ts` for the app, `tests/bootstrap.ts` for the functional suite — and anything that
 changes how the HTTP server is created must keep both.
 
-Two ordering constraints come with it:
+Three ordering constraints come with it:
 
+- **Startup.** `bin/server.ts` imports the control plane from `app.starting`, never `app.booted`: it pulls in the
+  models, and `User` captures the hash service at evaluation, before a `booted` hook has filled it. The suite has
+  its own entrypoint, so `tests/functional/server_entrypoint.spec.ts` starts the real one.
 - **Shutdown.** Node's `server.close()` waits for upgraded sockets, so the control connections must be closed
   first. `bin/server.ts` registers that close from `app.ready`, which makes it run before Adonis's own
   terminating hook.
