@@ -2,6 +2,8 @@ import { BaseCommand } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { errors } from '@vinejs/vine'
 
+const trim = (value: string) => value.trim()
+
 /**
  * Creates an account whether sign-up is open or not. The password is only ever
  * prompted for: an argument or a flag would leave it in the shell history.
@@ -23,11 +25,15 @@ export default class UserCreate extends BaseCommand {
     const { default: User } = await import('#models/user')
     const { signupValidator } = await import('#validators/user')
 
+    /**
+     * Trimmed as the body parser trims a request: the login does not see the
+     * outer spaces of a password, so keeping them here would lock the account.
+     */
     const input = {
-      fullName: await this.prompt.ask('Full name'),
-      email: await this.prompt.ask('Email'),
-      password: await this.prompt.secure('Password'),
-      passwordConfirmation: await this.prompt.secure('Confirm password'),
+      fullName: await this.prompt.ask('Full name', { result: trim }),
+      email: await this.prompt.ask('Email', { result: trim }),
+      password: await this.prompt.secure('Password', { result: trim }),
+      passwordConfirmation: await this.prompt.secure('Confirm password', { result: trim }),
     }
 
     try {

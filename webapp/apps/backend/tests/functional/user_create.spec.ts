@@ -48,6 +48,17 @@ test.group('user:create', (group) => {
     login.assertStatus(200)
   })
 
+  test('110-3: creates an account that can sign in with a password typed between spaces', async ({
+    client,
+  }) => {
+    const password = ' secret123 '
+    const command = await runCommand({ ...account, password, passwordConfirmation: password })
+    command.assertSucceeded()
+
+    const login = await client.post('/api/v1/auth/login').json({ email: account.email, password })
+    login.assertStatus(200)
+  })
+
   /**
    * The tests around run in a booted application. Ace evaluates the command
    * before the boot, and importing too much at its top breaks every command.
