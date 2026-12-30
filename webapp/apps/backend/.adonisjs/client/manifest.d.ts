@@ -7,5 +7,5 @@
 /// <reference path="../../config/auth.ts" />
 /// <reference path="../../config/hash.ts" />
 /// <reference path="../../config/logger.ts" />
-/// <reference path="../../config/transmit.ts" />
 /// <reference path="../../config/signup.ts" />
+/// <reference path="../../config/transmit.ts" />
