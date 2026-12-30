@@ -7,13 +7,72 @@ const dimension = () => vine.number().positive().withoutDecimals()
 const targetFps = () => vine.number().min(1).max(60)
 
 /**
- * The node catalogue is intentionally open (docs/DATA-MODEL.md § Scene): no
- * primitive exists yet. A node is only required to be a tagged object — every
- * future primitive discriminates on `type`, the rest of its shape is unknown
- * to this envelope on purpose, so adding a primitive never requires touching
- * it.
+ * Strict: the configuration is JSON, where a number has no reason to be a string.
  */
-const sceneNode = () => vine.object({ type: vine.string().minLength(1) }).allowUnknownProperties()
+const integer = () => vine.number({ strict: true }).withoutDecimals()
+
+/**
+ * Stores the NFC form, and bounds that form. Characters are code points: the
+ * `maxLength` of VineJS counts an emoji twice.
+ */
+const normalizedText = vine.createRule<{ max: number }>((value, { max }, field) => {
+  const text = (value as string).normalize('NFC')
+
+  if ([...text].length > max) {
+    field.report(
+      'The {{ field }} field must not be greater than {{ max }} characters',
+      'maxLength',
+      field,
+      { max }
+    )
+    return
+  }
+
+  field.mutate(text, field)
+})
+
+/**
+ * No control character, line or paragraph separator, nor lone surrogate:
+ * PostgreSQL refuses a NUL and a lone surrogate in jsonb.
+ */
+const singleLine = () =>
+  vine
+    .string()
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+$/u)
+    .use(normalizedText({ max: 500 }))
+
+const color = () => vine.string().regex(/^#[0-9a-f]{6}$/i)
+
+/**
+ * The default of an absent `size` or `scroll` belongs to the renderer: neither
+ * is filled in here.
+ */
+const textNode = () => ({
+  type: vine.literal('text'),
+  text: singleLine(),
+  x: integer().range([-65_536, 65_536]),
+  y: integer().range([-65_536, 65_536]),
+  color: color(),
+  size: vine.enum(['small', 'medium', 'large']).optional(),
+  scroll: vine
+    .object({
+      direction: vine.enum(['left', 'right']),
+      speed: integer().range([1, 200]),
+    })
+    .optional(),
+})
+
+/**
+ * The node catalogue (docs/DATA-MODEL.md § Scene). A primitive is one more name
+ * in the enum and one more branch in the group. An unknown type is reported by
+ * the enum, on `type`, so the group has nothing to add.
+ */
+const sceneNode = () =>
+  vine
+    .object({ type: vine.enum(['text']) })
+    .merge(
+      vine.group([vine.group.if((node) => node.type === 'text', textNode())]).otherwise(() => {})
+    )
 
 /**
  * A factory, like every other reusable piece here: a schema instance carries
