@@ -35,6 +35,9 @@ SIZE = PIXELS * PITCH
 OUT = Path(__file__).parent / "build"
 
 
+COLOURS = {"white": "#FFFFFF", "black": "#000000", "gray": "#A0A0A0"}
+
+
 @dataclass(frozen=True)
 class Coupon:
     number: int  # as many notches on the side of the coupon
@@ -42,6 +45,7 @@ class Coupon:
     diffuser: float
     wall: float = 0.5  # a single line of a 0.4 nozzle
     collar: float = 0.0  # height of the light part of the walls, against the diffuser
+    tint: str = "white"  # filament of the diffuser, a key of COLOURS
 
 
 SERIES = {
@@ -56,6 +60,12 @@ SERIES = {
         Coupon(6, grid=3.0, diffuser=0.4, wall=0.42, collar=0.6),
         Coupon(7, grid=3.0, diffuser=0.4, wall=0.42, collar=1.2),
         Coupon(8, grid=3.0, diffuser=0.6, wall=0.42, collar=0.6),
+    ],
+    3: [
+        Coupon(9, grid=3.0, diffuser=0.2, wall=0.42, collar=0.6),
+        Coupon(10, grid=3.0, diffuser=0.4, wall=0.42, collar=0.4),
+        Coupon(11, grid=3.0, diffuser=0.4, wall=0.42, collar=0.6, tint="gray"),
+        Coupon(12, grid=3.0, diffuser=0.2, wall=0.42, collar=0.6, tint="gray"),
     ],
 }
 
@@ -123,10 +133,10 @@ def mesh_xml(number, shape, colour, offset):
             edges[edge] = edges.get(edge, 0) + 1
     assert all(n == 1 and edges.get((b, a)) == 1 for (a, b), n in edges.items()), "open mesh"
 
-    name = "diffuser" if colour == 0 else "grid"
+    name = "grid" if colour == "black" else f"diffuser {colour}"
     return "".join(
         [
-            f'<object id="{number}" name="{name}" type="model" pid="1" pindex="{colour}"><mesh><vertices>',
+            f'<object id="{number}" name="{name}" type="model" pid="1" pindex="{list(COLOURS).index(colour)}"><mesh><vertices>',
             *(f'<vertex x="{x}" y="{y}" z="{z}"/>' for x, y, z in index),
             "</vertices><triangles>",
             *(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in faces),
@@ -142,8 +152,8 @@ def write_3mf(path, parts):
         step = SIZE + SPACING
         offset = (40 + step * (i % 2), 40 + step * (i // 2))
         first = 10 * (i + 1)
-        objects.append(mesh_xml(first, diffuser, 0, offset))
-        objects.append(mesh_xml(first + 1, grid, 1, offset))
+        objects.append(mesh_xml(first, diffuser, coupon.tint, offset))
+        objects.append(mesh_xml(first + 1, grid, "black", offset))
         name = f"{coupon.number} - grid {coupon.grid} - diffuser {coupon.diffuser} - collar {coupon.collar}"
         objects.append(
             f'<object id="{first + 2}" name="{name}" type="model"><components>'
@@ -151,12 +161,14 @@ def write_3mf(path, parts):
         )
         items.append(f'<item objectid="{first + 2}"/>')
 
+    bases = "".join(f'<base name="{name}" displaycolor="{value}"/>' for name, value in COLOURS.items())
     model = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<model unit="millimeter" xml:lang="en-US"'
         ' xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>'
-        '<basematerials id="1"><base name="light" displaycolor="#FFFFFF"/>'
-        '<base name="black" displaycolor="#000000"/></basematerials>'
+        '<basematerials id="1">'
+        f"{bases}"
+        '</basematerials>'
         f"{''.join(objects)}</resources><build>{''.join(items)}</build></model>"
     )
     types = (
@@ -187,7 +199,7 @@ def main():
             parts.append((coupon, diffuser, grid))
 
             assembly = cq.Assembly(name=f"coupon-{coupon.number}")
-            assembly.add(diffuser, name="diffuser", color=cq.Color("white"))
+            assembly.add(diffuser, name="diffuser", color=cq.Color(coupon.tint))
             assembly.add(grid, name="grid", color=cq.Color("black"))
             assembly.export(str(OUT / f"coupon-{coupon.number}.step"))
         write_3mf(OUT / f"coupons-{series}.3mf", parts)

@@ -15,7 +15,7 @@ cd hardware
 uv run coupons.py
 ```
 
-`build/` reçoit `coupons-1.3mf` et `coupons-2.3mf`, deux séries de quatre échantillons à imprimer, et un fichier STEP par
+`build/` reçoit `coupons-1.3mf` à `coupons-3.3mf`, trois séries de quatre échantillons à imprimer, et un fichier STEP par
 échantillon, à ouvrir dans un logiciel de CAO. Ce dossier est ignoré par git.
 
 ## Les échantillons
@@ -50,15 +50,35 @@ Le **6** est retenu : la grille se voit peu et les pixels restent assez nets. Su
 commence à être flou, et le 8 l'est franchement : plus il y a de matière claire devant le noir, plus les pixels se
 mélangent.
 
+**Série 3**, autour du 6 : une version plus nette, et la teinte de l'écran éteint. Grille et parois comme dans la série 2.
+
+| Encoches | Couche claire | Haut clair des parois | Filament clair |
+|----------|---------------|-----------------------|----------------|
+| 9 | 0,2 mm | 0,6 mm | blanc |
+| 10 | 0,4 mm | 0,4 mm | blanc |
+| 11 | 0,4 mm | 0,6 mm | gris |
+| 12 | 0,2 mm | 0,6 mm | gris |
+
 ## Imprimer
 
 1. Ouvrir le fichier de la série. Il contient quatre objets de deux pièces chacun : donner le filament **clair** à
-   `diffuser` et le **noir** à `grid`.
+   `diffuser white` ou `diffuser gray` et le **noir** à `grid`. Les deux doivent être de la même matière : le PETG se
+   décolle du PLA.
 2. Buse de 0,4, couches de **0,2 mm, première couche comprise**, générateur de parois **Arachne**, sans support.
 3. Garder l'orientation du fichier : la face visible est contre le plateau et en prend la texture.
 4. Dans l'aperçu, vérifier que les parois de la grille apparaissent toutes, en une ligne, et que la première couche est
    entièrement claire. Du noir sur la première couche veut dire que le logiciel a séparé les deux pièces et posé la
    grille sur le plateau, comme le fait PrusaSlicer.
+
+### Affiner
+
+Défauts vus sur la série 2, une fois éclairée, et réglages à essayer. Aucun n'est encore vérifié.
+
+| Défaut | Cause probable | À essayer |
+|--------|----------------|-----------|
+| Points brillants dans les pixels | Petits trous entre les lignes de la couche claire | Calibrer le débit du filament clair ; ralentir la première couche |
+| Taches noires, parois épaissies par endroits | Le noir coule ou file en passant d'une paroi à l'autre | Sécher le filament noir ; ralentir les parois ; éviter de traverser les parois |
+| Pixels plus sombres que leurs voisins | Du noir resté dans la buse au retour du clair | Augmenter la purge du noir vers le clair ; garder la tour de purge |
 
 ## Comparer
 
@@ -72,4 +92,4 @@ mélangent.
    - la luminosité suffit-elle ?
    - de quoi a l'air l'écran éteint ?
 
-Le meilleur est ensuite à réimprimer avec un filament gris ou translucide, et à regarder derrière un film fumé.
+Le meilleur est ensuite à regarder derrière un film fumé.
