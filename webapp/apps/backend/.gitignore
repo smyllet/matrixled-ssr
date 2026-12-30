@@ -10,8 +10,8 @@ tmp/*
 .env.production.local
 .env.development.local
 
-# Frontend assets compiled code
-public/assets
+# Generated dashboard, copied here by the Docker image
+public
 
 # Build tools specific
 npm-debug.log

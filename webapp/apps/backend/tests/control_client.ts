@@ -129,8 +129,8 @@ export function record(socket: WebSocket) {
 /**
  * A renderer that has said hello and received its first registry.
  */
-export async function greet(token: string) {
-  const socket = await connect(token)
+export async function greet(token: string, url?: string) {
+  const socket = await connect(token, { url })
   const messages = record(socket)
 
   socket.send(JSON.stringify(await example<HelloMessage>('renderer_hello')))

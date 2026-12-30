@@ -11,9 +11,13 @@ import { middleware } from '#start/kernel'
 import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
 
-router.get('/', () => {
-  return { hello: 'world' }
-})
+/**
+ * Tells Docker that the server answers. It deliberately leaves the database
+ * out: restarting the webapp would not bring PostgreSQL back.
+ *
+ * `/` has no route: it belongs to the dashboard, see `config/static.ts`.
+ */
+router.get('/health/live', () => ({ status: 'ok' })).as('health.live')
 
 router
   .group(() => {

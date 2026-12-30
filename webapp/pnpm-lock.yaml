@@ -45,6 +45,9 @@ importers:
       '@adonisjs/shield':
         specifier: ^9.0.1
         version: 9.0.1(3e7203546cb1a76d6c469e6a270e6150)
+      '@adonisjs/static':
+        specifier: ^2.0.2
+        version: 2.0.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1))
       '@adonisjs/transmit':
         specifier: ^3.0.3
         version: 3.0.3(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1))(ioredis@5.11.1)
@@ -497,6 +500,16 @@ packages:
       '@japa/plugin-adonisjs':
         optional: true
       edge.js:
+        optional: true
+
+  '@adonisjs/static@2.0.2':
+    resolution: {integrity: sha512-SVwBQiFSv5LVqp2s2Gc4subgWUGBn6gYwYuS0Ladd/giwk+Om59UW3Z5XwQX68JZDhds15t3qrvJ5qy34XzL1w==}
+    engines: {node: '>=24.0.0'}
+    peerDependencies:
+      '@adonisjs/assembler': ^8.0.0-next.7 || ^8.0.0
+      '@adonisjs/core': ^7.0.0-next.0 || ^7.0.0
+    peerDependenciesMeta:
+      '@adonisjs/assembler':
         optional: true
 
   '@adonisjs/transmit-client@1.1.0':
@@ -6402,6 +6415,15 @@ snapshots:
       '@adonisjs/assembler': 8.6.2(typescript@6.0.3)
       '@japa/api-client': 3.2.1(@japa/assert@4.2.0(@japa/runner@5.4.0))(@japa/runner@5.4.0)
       '@japa/plugin-adonisjs': 5.2.0(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1))(@japa/api-client@3.2.1(@japa/assert@4.2.0(@japa/runner@5.4.0))(@japa/runner@5.4.0))(@japa/runner@5.4.0)
+
+  '@adonisjs/static@2.0.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1))':
+    dependencies:
+      '@adonisjs/core': 7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1)
+      serve-static: 2.2.1
+    optionalDependencies:
+      '@adonisjs/assembler': 8.6.2(typescript@6.0.3)
+    transitivePeerDependencies:
+      - supports-color
 
   '@adonisjs/transmit-client@1.1.0': {}
 

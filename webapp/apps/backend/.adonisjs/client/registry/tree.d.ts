@@ -2,6 +2,9 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  health: {
+    live: typeof routes['health.live']
+  }
   auth: {
     newAccount: {
       show: typeof routes['auth.new_account.show']
