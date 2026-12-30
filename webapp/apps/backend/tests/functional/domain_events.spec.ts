@@ -1,3 +1,4 @@
+import { RegistrySync } from '#control_plane/registry_sync'
 import { RendererConnections } from '#control_plane/renderer_connections'
 import DeviceCreated from '#events/device_created'
 import DeviceDeleted from '#events/device_deleted'
@@ -16,6 +17,7 @@ import { RendererService } from '#services/renderer_service'
 import { SceneService } from '#services/scene_service'
 import { TokenService } from '#services/token_service'
 import { createUser, platformRenderer } from '#tests/helpers'
+import app from '@adonisjs/core/services/app'
 import emitter from '@adonisjs/core/services/emitter'
 import { test } from '@japa/runner'
 
@@ -27,7 +29,8 @@ async function createDeviceService() {
   return new DeviceService(
     tokenService,
     new RendererService(tokenService, new RendererConnections()),
-    new SceneService()
+    new SceneService(),
+    await app.container.make(RegistrySync)
   )
 }
 

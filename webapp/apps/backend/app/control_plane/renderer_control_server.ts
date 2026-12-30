@@ -5,16 +5,20 @@ import {
   CONTROL_PATH,
   CONTROL_SHUTDOWN_GRACE_MS,
 } from '#constants/control'
+import { parseEnvelope } from '#control_plane/envelope'
+import { RegistrySync } from '#control_plane/registry_sync'
 import { RendererConnections } from '#control_plane/renderer_connections'
 import { rendererCredentials } from '#guards/credentials'
 import { verifyBearerToken } from '#guards/token_guard'
 import type Renderer from '#models/renderer'
 import { RendererPresenceService } from '#services/renderer_presence_service'
+import { RendererService } from '#services/renderer_service'
+import { rendererHelloValidator } from '#validators/renderer'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import { createServer, STATUS_CODES, type IncomingMessage, type RequestListener } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { WebSocketServer, type WebSocket } from 'ws'
+import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 
 export interface RendererControlOptions {
   heartbeatIntervalMs?: number
@@ -26,8 +30,8 @@ export interface RendererControl {
    */
   ready: Promise<void>
   /**
-   * Settles once no presence write is pending. A write runs off the request
-   * path, after the connection event that queued it.
+   * Settles once no work done off the request path is pending: presence
+   * writes, messages being handled, registries being sent.
    */
   idle(): Promise<void>
   /**
@@ -42,6 +46,12 @@ export interface RendererControl {
 function pathOf(request: IncomingMessage) {
   return new URL(request.url ?? '/', 'http://localhost').pathname
 }
+
+/**
+ * What WebSocket leaves for a close reason. Validation messages are ASCII, so
+ * characters and bytes are the same.
+ */
+const CLOSE_REASON_MAXIMUM_LENGTH = 123
 
 const REFUSALS = {
   401: 'Unauthorized access',
@@ -78,8 +88,8 @@ function refuse(socket: Duplex, status: keyof typeof REFUSALS) {
  * HTTP.
  *
  * Called by `bin/server.ts` and `tests/bootstrap.ts`, which create the server.
- * The message catalogue is #27: until then, whatever a renderer sends is
- * logged and ignored.
+ * A renderer says `renderer.hello`, and is sent its registry by `RegistrySync`
+ * from then on. Any other message is logged and ignored.
  */
 export function createServerWithRendererControl(
   handler: RequestListener,
@@ -100,12 +110,14 @@ export function createServerWithRendererControl(
   const ready = (async () => {
     const connections = await app.container.make(RendererConnections)
     const presence = await app.container.make(RendererPresenceService)
+    const rendererService = await app.container.make(RendererService)
+    const registrySync = await app.container.make(RegistrySync)
 
     await presence.resetAll().catch((error) => {
       logger.error({ err: error }, 'Could not reset renderer presence')
     })
 
-    return { connections, presence }
+    return { connections, presence, rendererService, registrySync }
   })()
 
   /**
@@ -118,11 +130,30 @@ export function createServerWithRendererControl(
   type Services = Awaited<typeof ready>
 
   /**
-   * Presence writes for one renderer run in the order their connections opened
-   * and closed. Left concurrent, the `offline` of a connection that just closed
-   * could land after the `online` of the one replacing it.
+   * Writes for one renderer run in the order its connections opened, spoke and
+   * closed. Left concurrent, the `offline` of a connection that just closed
+   * could land after the `online` of the one replacing it, and so could what it
+   * declared.
    */
   const writes = new Map<string, Promise<void>>()
+
+  /**
+   * Queues a write and returns its outcome. A failed one does not hold back
+   * the next.
+   */
+  function enqueue(rendererId: string, write: () => Promise<void>) {
+    const run = (writes.get(rendererId) ?? Promise.resolve()).then(write)
+
+    const settled = run
+      .catch(() => {})
+      .finally(() => {
+        if (writes.get(rendererId) === settled) writes.delete(rendererId)
+      })
+
+    writes.set(rendererId, settled)
+
+    return run
+  }
 
   function record(
     { connections, presence }: Services,
@@ -130,35 +161,26 @@ export function createServerWithRendererControl(
     socket: WebSocket,
     change: 'online' | 'seen' | 'offline'
   ) {
-    const previous = writes.get(rendererId) ?? Promise.resolve()
+    enqueue(rendererId, async () => {
+      /**
+       * Read when the write runs, not when it was queued: a renderer that
+       * reconnected meanwhile is online, whatever its old connection says,
+       * and a pong answered by a connection since closed or superseded
+       * must not stamp a renderer its successor — or nobody — is serving.
+       */
+      if (change === 'offline' && connections.has(rendererId)) return
+      if (change === 'seen' && !connections.isCurrent(rendererId, socket)) return
 
-    const next = previous
-      .then(() => {
-        /**
-         * Read when the write runs, not when it was queued: a renderer that
-         * reconnected meanwhile is online, whatever its old connection says,
-         * and a pong answered by a connection since closed or superseded
-         * must not stamp a renderer its successor — or nobody — is serving.
-         */
-        if (change === 'offline' && connections.has(rendererId)) return
-        if (change === 'seen' && !connections.isCurrent(rendererId, socket)) return
-
-        if (change === 'online') return presence.markOnline(rendererId)
-        if (change === 'seen') return presence.markSeen(rendererId)
-        return presence.markOffline(rendererId)
-      })
-      .catch((error) => {
-        logger.error({ err: error, rendererId }, `Could not record renderer presence: ${change}`)
-      })
-      .finally(() => {
-        if (writes.get(rendererId) === next) writes.delete(rendererId)
-      })
-
-    writes.set(rendererId, next)
+      if (change === 'online') return presence.markOnline(rendererId)
+      if (change === 'seen') return presence.markSeen(rendererId)
+      return presence.markOffline(rendererId)
+    }).catch((error) => {
+      logger.error({ err: error, rendererId }, `Could not record renderer presence: ${change}`)
+    })
   }
 
   /**
-   * Checks started off a connection event and not tracked by `writes`, which
+   * Work started off a connection event and not tracked by `writes`, which
    * `idle()` must wait for all the same.
    */
   const checks = new Set<Promise<void>>()
@@ -209,6 +231,40 @@ export function createServerWithRendererControl(
     }
   }
 
+  /**
+   * Stores what the renderer declares, then sends it its registry. A refused
+   * hello stores nothing.
+   */
+  async function greet(
+    { connections, rendererService, registrySync }: Services,
+    rendererId: string,
+    socket: WebSocket,
+    payload: object
+  ) {
+    const [error, hello] = await rendererHelloValidator.tryValidate(payload)
+
+    if (error) {
+      const [cause] = error.messages as { field: string; message: string }[]
+      const reason = `${cause.field}: ${cause.message}`
+
+      logger.warn({ rendererId, reason }, 'Refused a renderer.hello')
+      socket.close(CONTROL_CLOSE.invalidHello, reason.slice(0, CLOSE_REASON_MAXIMUM_LENGTH))
+      return
+    }
+
+    /**
+     * Checked when the write runs: what a superseded connection declared must
+     * not overwrite what its successor did.
+     */
+    await enqueue(rendererId, async () => {
+      if (!connections.isLive(rendererId, socket)) return
+
+      await rendererService.recordHello(rendererId, hello)
+    })
+
+    if (connections.isLive(rendererId, socket)) await registrySync.start(rendererId, socket)
+  }
+
   function accept(services: Services, renderer: Renderer, socket: WebSocket) {
     const { connections } = services
 
@@ -220,8 +276,57 @@ export function createServerWithRendererControl(
       record(services, renderer.id, socket, 'seen')
     })
 
-    socket.on('message', (_data, isBinary) => {
-      logger.debug({ rendererId: renderer.id, isBinary }, 'Ignored a control-plane message')
+    const credentialChecked = closeIfRevoked(renderer, socket).catch((error) => {
+      logger.error({ err: error, rendererId: renderer.id }, 'Could not recheck a credential')
+      socket.close(CONTROL_CLOSE.internalError, 'credential check failed')
+    })
+
+    track(credentialChecked)
+
+    const ignore = (reason: string, details: object = {}) =>
+      logger.warn(
+        { rendererId: renderer.id, reason, ...details },
+        'Ignored a control-plane message'
+      )
+
+    let greeted = false
+
+    socket.on('message', (data: RawData, isBinary) => {
+      /**
+       * `ws` still delivers what arrives while a connection is being closed.
+       */
+      if (!connections.isLive(renderer.id, socket)) return
+
+      if (isBinary) return ignore('binary message')
+
+      const parsed = parseEnvelope(data.toString())
+
+      if ('refusal' in parsed) return ignore(parsed.refusal)
+
+      const { type, id, payload } = parsed.envelope
+      const details = { type: type.slice(0, 100), id: id.slice(0, 100) }
+
+      if (type !== 'renderer.hello') return ignore('unknown type', details)
+
+      /**
+       * It is the first message of a connection, not a way to update one: a
+       * renderer repeating it would have every dashboard refetch each time.
+       */
+      if (greeted) return ignore('repeated hello', details)
+
+      greeted = true
+
+      track(
+        /**
+         * Nothing is answered to a credential revoked during the handshake.
+         */
+        credentialChecked
+          .then(() => greet(services, renderer.id, socket, payload))
+          .catch((error) => {
+            logger.error({ err: error, rendererId: renderer.id }, 'Could not handle a hello')
+            socket.close(CONTROL_CLOSE.internalError, 'hello failed')
+          })
+      )
     })
 
     socket.on('error', (error) => {
@@ -233,13 +338,6 @@ export function createServerWithRendererControl(
     })
 
     record(services, renderer.id, socket, 'online')
-
-    track(
-      closeIfRevoked(renderer, socket).catch((error) => {
-        logger.error({ err: error, rendererId: renderer.id }, 'Could not recheck a credential')
-        socket.close(CONTROL_CLOSE.internalError, 'credential check failed')
-      })
-    )
   }
 
   async function handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
@@ -280,9 +378,17 @@ export function createServerWithRendererControl(
     ),
 
     async idle() {
-      while (writes.size > 0 || checks.size > 0) {
+      const services = await ready.catch(() => null)
+
+      do {
+        /**
+         * The container resolves a class listener asynchronously: a sync
+         * triggered just now may not have been queued yet.
+         */
+        await new Promise((resolve) => setImmediate(resolve))
         await Promise.allSettled([...writes.values(), ...checks])
-      }
+        await services?.registrySync.idle()
+      } while (writes.size > 0 || checks.size > 0)
     },
 
     async close() {

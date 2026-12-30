@@ -10,9 +10,10 @@
 Ce document spécifie le canal entre un **renderer** et **AdonisJS** : configuration et registre dans un sens,
 état dans l'autre.
 
-> **État actuel.** Seule la section [Forme du canal](#forme-du-canal) est implémentée, côté Adonis : connexion,
-> authentification, présence et fermeture (#26). Aucun message ne circule encore : l'enveloppe, `renderer.hello` et
-> `sync.full` arrivent avec #89.
+> **État actuel.** Côté Adonis, la [forme du canal](#forme-du-canal) (#26), l'enveloppe, `renderer.hello`, `sync.full` et
+> le refus d'une rotation sont implémentés (#89). Le côté renderer arrive avec #89. `device.status`, `renderer.metrics` et la
+> [négociation de capacités](#négociation-de-capacités) ne le sont pas : les capacités déclarées sont enregistrées, sans
+> être comparées aux scènes assignées.
 
 ## Forme du canal
 
@@ -57,7 +58,7 @@ Codes de fermeture émis par Adonis :
 | Code | Sens | Le renderer doit |
 |------|------|------------------|
 | `1001` | La plateforme s'arrête | reconnecter, avec son backoff : tant que l'arrêt dure, le handshake répond `503` |
-| `1011` | La plateforme n'a pas pu vérifier le credential (incident de base de données) | reconnecter, avec son backoff : le token est peut-être valide |
+| `1011` | Incident de la plateforme : elle n'a pas pu vérifier le credential, enregistrer le `renderer.hello` ou envoyer le registre | reconnecter, avec son backoff : le token est peut-être valide, et le registre est renvoyé à la reconnexion |
 | `4000` | `renderer.hello` refusé : le motif accompagne le code | ne pas reconnecter : le même message serait refusé |
 | `4001` | Remplacée par une connexion plus récente du même renderer | ne rien faire : la connexion qui gagne est la sienne |
 | `4003` | Credential révoqué : token renouvelé, ou renderer supprimé | ne pas reconnecter avec ce token, qui sera refusé |
@@ -97,6 +98,7 @@ des deux côtés.
 
 Premier message après l'ouverture. Il porte la version et les capacités du renderer, et les
 adresses où ses devices peuvent le joindre. Tant qu'il n'est pas arrivé, Adonis n'envoie rien.
+Un second `renderer.hello` sur la même connexion est ignoré : un renderer dont les adresses changent se reconnecte.
 
 ```jsonc
 {
@@ -264,7 +266,9 @@ moyen par lequel le simulateur obtient un token utilisable
 
 Adonis envoie le registre portant la nouvelle empreinte **avant** de rendre le secret à son demandeur. Il refuse la
 rotation, par une réponse `409`, quand le renderer n'a pas de connexion de contrôle ouverte : un secret que le renderer
-ne peut pas apprendre ne servirait qu'à détruire le précédent.
+ne peut pas apprendre ne servirait qu'à détruire le précédent. Une connexion dont le `renderer.hello` n'a pas encore été
+accepté compte comme absente, puisque rien ne peut y être envoyé. La réponse nomme la cause par le code
+`E_RENDERER_OFFLINE`.
 
 ---
 

@@ -19,6 +19,8 @@ import RendererUpdated from '#events/renderer_updated'
 import SceneCreated from '#events/scene_created'
 import SceneDeleted from '#events/scene_deleted'
 import SceneUpdated from '#events/scene_updated'
+// eslint-disable-next-line @adonisjs/prefer-lazy-listener-import -- see its registration below
+import SyncRendererRegistry from '#listeners/sync_renderer_registry'
 import emitter from '@adonisjs/core/services/emitter'
 import logger from '@adonisjs/core/services/logger'
 
@@ -48,3 +50,21 @@ emitter.on(SceneDeleted, [broadcastDashboardEvent])
 emitter.on(RendererCreated, [broadcastDashboardEvent])
 emitter.on(RendererUpdated, [broadcastDashboardEvent])
 emitter.on(RendererDeleted, [broadcastDashboardEvent])
+
+/**
+ * Imported statically, unlike the listener above: a sync is tracked from the
+ * moment the listener runs, and loading it on the first event would leave a
+ * window where `RendererControl.idle()` misses it.
+ *
+ * What is absent is absent on purpose:
+ * - `DeviceCredentialRotated`: the rotation syncs the renderer itself, and
+ *   waits for it;
+ * - `SceneCreated`: no device references a new scene yet;
+ * - `SceneDeleted`: each device it detaches gets its own `DeviceUpdated`;
+ * - `RendererUpdated`: dispatched on every heartbeat, and changes nothing in
+ *   the registry.
+ */
+emitter.on(DeviceCreated, [SyncRendererRegistry])
+emitter.on(DeviceUpdated, [SyncRendererRegistry])
+emitter.on(DeviceDeleted, [SyncRendererRegistry])
+emitter.on(SceneUpdated, [SyncRendererRegistry])

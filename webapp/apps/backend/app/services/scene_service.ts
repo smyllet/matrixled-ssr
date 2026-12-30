@@ -6,6 +6,7 @@ import Device from '#models/device'
 import Scene from '#models/scene'
 import { isDisplayable, type Geometry } from '#shared/geometry'
 import { sceneGeometryValidator, type SceneConfig } from '#validators/scene'
+import db from '@adonisjs/lucid/services/db'
 import { errors } from '@vinejs/vine'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
@@ -126,17 +127,24 @@ export class SceneService {
      */
     const modified = scene.$isDirty
 
-    await scene.save()
-
     /**
-     * Incremented in SQL rather than read-modify-written in JS: two patches
-     * racing on the same scene would both read the same version and write the
-     * same successor, and the lost bump leaves every renderer serving a stale
-     * scene until the next change. Reload so the response carries the version
-     * the database settled on.
+     * The content and its version are committed together: a registry read in
+     * between would send the new content under the old version.
+     *
+     * The version is incremented in SQL rather than read-modify-written in JS:
+     * two patches racing on the same scene would both read the same version and
+     * write the same successor, and the lost bump leaves every renderer serving
+     * a stale scene until the next change.
      */
     if (modified) {
-      await Scene.query().where('id', scene.id).increment('version', 1)
+      await db.transaction(async (trx) => {
+        await scene.useTransaction(trx).save()
+        await Scene.query({ client: trx }).where('id', scene.id).increment('version', 1)
+      })
+
+      /**
+       * Reload so the response carries the version the database settled on.
+       */
       await scene.refresh()
 
       SceneUpdated.dispatch(scene)
@@ -151,16 +159,23 @@ export class SceneService {
      * a change to those rows that nothing else would announce: read them
      * before they lose the link, so the dashboards holding them refetch and
      * the control plane hears about a device that just went to a black screen.
+     *
+     * The lock keeps another device from being given this scene between the
+     * two: it would be detached without being announced.
      */
-    const detached = await Device.query().where('scene_id', scene.id)
+    const detachedIds = await db.transaction(async (trx) => {
+      await Scene.query({ client: trx }).where('id', scene.id).forUpdate()
 
-    await scene.delete()
+      const devices = await Device.query({ client: trx }).where('scene_id', scene.id)
+
+      await scene.useTransaction(trx).delete()
+
+      return devices.map((device) => device.id)
+    })
 
     SceneDeleted.dispatch(scene)
 
-    for (const device of detached) {
-      await device.refresh()
-
+    for (const device of await Device.query().whereIn('id', detachedIds)) {
       DeviceUpdated.dispatch(device)
     }
   }

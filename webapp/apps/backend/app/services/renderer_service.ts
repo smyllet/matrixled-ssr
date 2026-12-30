@@ -5,6 +5,7 @@ import RendererDeleted from '#events/renderer_deleted'
 import RendererUpdated from '#events/renderer_updated'
 import Renderer from '#models/renderer'
 import { TokenService } from '#services/token_service'
+import type { RendererHello } from '#validators/renderer'
 import { inject } from '@adonisjs/core'
 
 @inject()
@@ -104,6 +105,31 @@ export class RendererService {
     }
 
     return renderer
+  }
+
+  /**
+   * Stores what a renderer declared in its `renderer.hello`. Takes an id and
+   * reads the row afresh: the one the handshake resolved may have been renamed
+   * or deleted since.
+   */
+  async recordHello(rendererId: string, { version, capabilities, endpoints }: RendererHello) {
+    const renderer = await Renderer.find(rendererId)
+
+    if (!renderer) return
+
+    renderer.merge({ version, capabilities, endpoints })
+
+    /**
+     * Read before `save()`, which resets the tracking. A renderer reconnecting
+     * declares the same thing as the last time.
+     */
+    const modified = renderer.$isDirty
+
+    await renderer.save()
+
+    if (modified) {
+      RendererUpdated.dispatch(renderer)
+    }
   }
 
   async deleteRenderer(renderer: Renderer) {

@@ -7,42 +7,23 @@ import Renderer from '#models/renderer'
 import { DeviceService } from '#services/device_service'
 import { RendererPresenceService } from '#services/renderer_presence_service'
 import { RendererService } from '#services/renderer_service'
+import {
+  closeCode,
+  connect,
+  controlUrl,
+  eventually,
+  issueRendererToken,
+  leave,
+  statusIs,
+  stored,
+} from '#tests/control_client'
 import { createUser, platformRenderer } from '#tests/helpers'
 import app from '@adonisjs/core/services/app'
 import emitter from '@adonisjs/core/services/emitter'
-import server from '@adonisjs/core/services/server'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 import { once } from 'node:events'
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { WebSocket, type ClientOptions } from 'ws'
-
-function controlUrl(httpServer: Server = server.getNodeServer()!) {
-  const { address, family, port } = httpServer.address() as AddressInfo
-  const host = family === 'IPv6' ? `[${address}]` : address
-
-  return `ws://${host}:${port}${CONTROL_PATH}`
-}
-
-/**
- * Resolves with the open socket, or rejects with the HTTP status the handshake
- * was refused with.
- */
-function connect(token: string | null, options: ClientOptions & { url?: string } = {}) {
-  const { url = controlUrl(), ...clientOptions } = options
-  const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
-  const socket = new WebSocket(url, { ...clientOptions, headers })
-
-  return new Promise<WebSocket>((resolve, reject) => {
-    socket.once('open', () => resolve(socket))
-    socket.once('unexpected-response', (request, response) => {
-      request.destroy()
-      reject(Object.assign(new Error('Handshake refused'), { status: response.statusCode }))
-    })
-    socket.once('error', reject)
-  })
-}
+import type { WebSocket } from 'ws'
 
 async function refusalStatus(attempt: Promise<WebSocket>) {
   try {
@@ -51,48 +32,6 @@ async function refusalStatus(attempt: Promise<WebSocket>) {
     return 101
   } catch (error) {
     return (error as { status?: number }).status
-  }
-}
-
-async function closeCode(socket: WebSocket) {
-  const [code] = (await once(socket, 'close')) as [number]
-  return code
-}
-
-/**
- * Presence is written after the handshake, off the request path, so a test
- * polls for the row to settle rather than reading it once.
- */
-async function eventually(check: () => Promise<boolean>, timeoutMs = 2000) {
-  const deadline = Date.now() + timeoutMs
-
-  while (Date.now() < deadline) {
-    if (await check()) return
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-
-  throw new Error('Condition not met in time')
-}
-
-function stored(rendererId: string) {
-  return Renderer.findOrFail(rendererId)
-}
-
-function statusIs(rendererId: string, status: 'online' | 'offline') {
-  return async () => {
-    const renderer = await stored(rendererId)
-    return renderer.status === status
-  }
-}
-
-/**
- * Closes a connection and waits for its `offline` to land, so that no presence
- * write is still in flight when the next test truncates the tables.
- */
-function leave(socket: WebSocket, rendererId: string) {
-  return async () => {
-    socket.close()
-    await eventually(statusIs(rendererId, 'offline'))
   }
 }
 
@@ -118,12 +57,6 @@ async function startControlServer(options: { heartbeatIntervalMs?: number } = {}
   }
 
   return { url: controlUrl(httpServer), control, stop, closeHttp }
-}
-
-async function issueRendererToken() {
-  const rendererService = await app.container.make(RendererService)
-
-  return rendererService.rotateToken(await platformRenderer())
 }
 
 test.group('Renderer control channel', () => {

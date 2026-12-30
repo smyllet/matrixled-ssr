@@ -5,4 +5,5 @@
 
 export const listeners = {
   BroadcastDashboardEvent: () => import('#listeners/broadcast_dashboard_event'),
+  SyncRendererRegistry: () => import('#listeners/sync_renderer_registry'),
 }

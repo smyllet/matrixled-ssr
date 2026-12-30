@@ -6,6 +6,19 @@
 export const CONTROL_PATH = '/api/v1/renderer/control'
 
 /**
+ * The major version of the message envelope. A message carrying another one is
+ * ignored, never interpreted at best.
+ */
+export const CONTROL_ENVELOPE_VERSION = 1
+
+/**
+ * Bounds of what a renderer declares in `renderer.hello`.
+ */
+export const HELLO_MAXIMUM_VERSION_LENGTH = 50
+export const HELLO_MAXIMUM_LIST_LENGTH = 100
+export const HELLO_MAXIMUM_PIXELS_PER_DEVICE = 65_536
+
+/**
  * Close codes the platform ends a control connection with. The 4000 range is
  * the one RFC 6455 leaves to applications; the renderer tells them apart to
  * decide whether reconnecting makes sense.
@@ -15,6 +28,11 @@ export const CONTROL_CLOSE = {
    * The server is shutting down. Reconnect, with the usual backoff.
    */
   goingAway: 1001,
+  /**
+   * `renderer.hello` was refused, for the cause given as the close reason. Do
+   * not reconnect: the same message would be refused again.
+   */
+  invalidHello: 4000,
   /**
    * The same renderer opened a newer connection, which wins. The old one is
    * usually a dead TCP stream its own side has not noticed yet.
@@ -26,9 +44,10 @@ export const CONTROL_CLOSE = {
    */
   revoked: 4003,
   /**
-   * The platform could not check the credential, through no fault of the
-   * renderer: a database hiccup. Reconnect, with the usual backoff — the token
-   * may well be valid, and `revoked` would tell the renderer to give it up.
+   * The platform could not check the credential, record the hello or read the
+   * registry, through no fault of the renderer: a database hiccup. Reconnect,
+   * with the usual backoff — the token may well be valid, and `revoked` would
+   * tell the renderer to give it up.
    */
   internalError: 1011,
 } as const

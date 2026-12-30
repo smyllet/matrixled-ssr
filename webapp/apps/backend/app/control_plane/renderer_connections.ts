@@ -1,4 +1,4 @@
-import type { WebSocket } from 'ws'
+import { WebSocket } from 'ws'
 
 /**
  * The live control connections, one per renderer at most. Held in memory,
@@ -6,7 +6,8 @@ import type { WebSocket } from 'ws'
  * (docs/adr/0024-canal-de-controle-sur-le-serveur-http.md).
  *
  * Bound as a singleton by `providers/control_plane_provider.ts`: the upgrade
- * handler adds to it, and the renderer service reaches into it to revoke.
+ * handler adds to it, the renderer service reaches into it to revoke, and
+ * `RegistrySync` sends through it.
  */
 export class RendererConnections {
   #sockets = new Map<string, WebSocket>()
@@ -38,6 +39,23 @@ export class RendererConnections {
 
   has(rendererId: string) {
     return this.#sockets.has(rendererId)
+  }
+
+  get(rendererId: string) {
+    return this.#sockets.get(rendererId)
+  }
+
+  ids() {
+    return [...this.#sockets.keys()]
+  }
+
+  /**
+   * Whether `socket` is the renderer's current connection and still open. One
+   * being closed stays current until its closing handshake ends, but nothing
+   * may be sent to it nor believed from it any more.
+   */
+  isLive(rendererId: string, socket: WebSocket) {
+    return this.isCurrent(rendererId, socket) && socket.readyState === WebSocket.OPEN
   }
 
   isCurrent(rendererId: string, socket: WebSocket) {
