@@ -34,7 +34,7 @@ middleware d'authentification.
 
 **Le flux vit aussi longtemps que le périmètre connecté.** Le client l'ouvre à l'affichage du layout
 authentifié et le ferme quand il en sort. Il ne peut pas l'ouvrir plus tôt : sans session, la requête est refusée
-en `401`, et un `EventSource` refusé ne se reconnecte jamais — les listes resteraient figées après la connexion.
+en `401`, et le client la retenterait en vain jusqu'à la connexion.
 Fermer le flux suffit à se désabonner, le serveur oublie les abonnements avec lui.
 
 Un ping est émis toutes les **20 secondes**, sous les délais d'inactivité usuels des intermédiaires.
@@ -134,7 +134,8 @@ les actions de l'utilisateur lui-même** : il crée une scène, la requête réu
 silencieuse est pire qu'un échec visible : après cinq tentatives échouées, le dashboard affiche un bandeau, qu'il retire
 dès que le flux revient.
 
-Un `401` sur un abonnement signifie une session expirée, et redirige vers la page de connexion.
+Un `401` sur un abonnement signifie une session expirée, et redirige vers la page de connexion. Un flux refusé, lui, ne
+donne pas son code HTTP : à chaque nouvelle tentative, le client lit aussi le profil, dont le `401` a le même effet.
 
 ## Conséquences d'exploitation
 

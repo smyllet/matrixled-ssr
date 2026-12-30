@@ -23,7 +23,7 @@ export function useDashboardConnectionLost() {
  *
  * The client connects as soon as it is constructed and cannot be reopened, so
  * it must live exactly as long as the signed-in perimeter. Opened any earlier,
- * its request carries no session, is refused, and the stream stays dead after
+ * its request carries no session, and it would retry a refused stream all along
  * the sign-in.
  *
  * `baseUrl` is the origin of the page, never `runtimeConfig.public.apiUrl`:
@@ -41,6 +41,7 @@ export function useDashboardConnection(onResubscribed: () => void) {
   const connectionLost = useDashboardConnectionLost()
   connectionLost.value = false
 
+  const { $api } = useNuxtApp()
   const channels = new Set<string>()
 
   const transmit = new Transmit({
@@ -71,6 +72,15 @@ export function useDashboardConnection(onResubscribed: () => void) {
     onReconnectAttempt: (attempt) => {
       if (attempt > ATTEMPTS_BEFORE_WARNING) {
         connectionLost.value = true
+      }
+
+      /**
+       * The stream does not say why it was refused. Should the session have
+       * expired, this request gets the 401 that leads to the sign-in page. The
+       * first attempt is the cut itself, which the browser handles alone.
+       */
+      if (attempt > 1) {
+        void $api.request('profile.profile.show', {}).safe()
       }
     },
     onSubscription: (channel) => {

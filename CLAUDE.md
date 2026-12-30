@@ -281,7 +281,7 @@ instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.
   `useDashboardEvents()` (called once, in `layouts/default.vue`) subscribes to `users/<id>` and `platform`, and
   turns each event into a `refreshNuxtData()` of the matching list. It is the **only** refresh path — a
   component that mutates data must not invalidate anything locally. The stream opens and closes with that layout,
-  never from a plugin: opened before the sign-in it is refused, and never reopens. See
+  never from a plugin: opened before the sign-in it is refused, and retries in vain. See
   `docs/PROTOCOL-DASHBOARD.md`.
 - A submit button is disabled on `form.isSubmitting`, never `form.meta.value.pending`: the latter is also true
   while a blur validates, which swallows the very click that caused the blur.
