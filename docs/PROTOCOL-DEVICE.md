@@ -54,7 +54,11 @@ autorise depuis l'origine de la page qui le sert
 ([ADR-0016](adr/0016-transports-declares-par-le-renderer.md)).
 
 Le device essaie les adresses qu'il retient dans l'ordre de la liste, et passe à la suivante quand la connexion ne
-s'ouvre pas.
+s'ouvre pas. Il n'attend, selon le [retrait habituel](#reconnexion), qu'une fois la liste épuisée.
+
+Un firmware ne se rabat jamais de `wss://` sur `ws://` : dès qu'une adresse `wss://` figure dans la liste, il n'essaie
+que celles-là, même si elles échouent. Il vérifie le certificat du renderer et celui de la plateforme
+([ADR-0028](adr/0028-verification-tls-du-firmware.md)).
 
 Le device **met cette réponse en cache localement** et repart dessus si la plateforme ne répond pas au
 redémarrage suivant. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui contredirait
@@ -62,10 +66,28 @@ l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
 
 C'est le seul échange HTTP du cycle de vie d'un device, et le seul en JSON.
 
+Ce que fait un firmware selon la réponse :
+
+| Réponse | Connexion | Cache |
+|---------|-----------|-------|
+| `200` avec une adresse utilisable et la bonne dalle | Aux adresses reçues | Remplacé, sauf s'il est identique |
+| `200`, `renderer_urls` vide ou sans adresse utilisable | Aucune, nouvel appel après le retrait | Gardé, pas employé |
+| `200`, `panel` différent de la dalle du firmware | Aucune, nouvel appel après le retrait | Gardé, pas employé |
+| `401` | Aucune, le device s'arrête et le signale | Effacé |
+| Tout le reste : pas de réponse, délai dépassé, autre statut, corps invalide ou trop gros | Aux adresses en cache ; sans cache, nouvel appel après le retrait | Gardé |
+
+- **La plateforme fait foi.** Quand elle a répondu sans adresse utilisable, ou avec une autre dalle, le device n'emploie
+  plus son cache avant le démarrage suivant, même si elle devient injoignable.
+- **Une redirection n'est pas suivie** : elle enverrait le token ailleurs. Elle compte comme une panne.
+- **Le cache est lié au token, à l'adresse de la plateforme et à la dalle.** Si l'un change, il est ignoré, comme un cache
+  corrompu ou d'un autre format. Il ne contient pas le token.
+- **`panel` se compare sur `width` et `height`**, la taille totale en pixels, dont dépendent les frames. `chain` compte les
+  dalles qui forment cette surface : il ne change pas la taille des frames, et le firmware ne le compare pas.
+
 Précisions :
 
 - `renderer_urls` est **vide** tant que le renderer assigné n'a déclaré aucun transport sur le plan de contrôle.
-  Le device n'a alors nulle part où se connecter : il réessaie plus tard, comme sur une panne de la plateforme.
+  Le device n'a alors nulle part où se connecter : il réessaie plus tard, sans employer son cache.
 - `scene_version` vaut `null` si aucune scène n'est assignée — un écran noir, pas une erreur.
 - Tout refus d'authentification répond `401` avec le même corps, que le token soit absent, malformé, d'une autre
   portée (`mxr_…`), d'un préfixe inconnu ou d'un secret faux : la réponse ne dit pas si le device existe.

@@ -80,6 +80,10 @@ local, `ws://` en clair est un choix assumé : sans certificat reconnu, un `wss:
 n'apporte que du chiffrement, pas d'authentification. Déclarer aussi un `wss://` avec un certificat reconnu est
 ce qui rend le renderer atteignable depuis le simulateur du dashboard hébergé ([SIMULATOR.md](SIMULATOR.md)).
 
+**Ne déclarer `wss://` qu'avec un certificat reconnu.** Dès qu'une adresse `wss://` est déclarée, les firmwares n'essaient
+plus les adresses `ws://`, même si le certificat est refusé
+([ADR-0028](adr/0028-verification-tls-du-firmware.md)).
+
 Adonis refuse d'assigner ce que ces capacités ne couvrent pas, et remonte la cause à l'utilisateur.
 **Un refus explicite vaut mieux qu'un affichage faux.**
 

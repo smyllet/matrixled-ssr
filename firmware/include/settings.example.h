@@ -6,9 +6,10 @@
 #define WIFI_SSID "my-network"
 #define WIFI_PASSWORD "my-password"
 
-// The computer running the renderer, by its address on the local network.
-#define RENDERER_HOST "192.168.1.10"
-#define RENDERER_PORT 8889
+// The platform, as opened in a browser: http:// or https://, without /api. In
+// development, the computer running `pnpm dev:lan`, by its address on the local network.
+// It is the only address to give: the platform tells the device where its renderer is.
+#define PLATFORM_URL "http://192.168.1.10:3000"
 
 // The token of a 64x32 device created in the dashboard, which shows it only once.
 #define DEVICE_TOKEN "mxd_<prefix>_<secret>"

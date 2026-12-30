@@ -95,15 +95,16 @@ Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre s
 1. Le device s'allume. Il connaît l'adresse de la plateforme et son token (gravés au flash).
 2. GET /api/v1/device/bootstrap        (authentifié par le token device)
        ──▶ { data: { renderer_urls, panel: { width, height, chain }, scene_version } }
-3. Il met la réponse en cache local.
+3. Il met la réponse en cache local, si elle porte une adresse utilisable et sa taille de dalle.
 4. Il choisit une URL selon son transport (wss d'abord) et ouvre un WebSocket.
 5. Il envoie son token en premier message binaire.
 6. Le renderer valide, répond CONFIG, puis pousse une FULL_FRAME et commence à streamer.
 ```
 
-**Si l'étape 2 échoue**, le device repart sur sa réponse en cache. Sans ce cache, une panne de la plateforme
-empêcherait tout redémarrage, ce qui contredirait l'autonomie promise par
-[ADR-0008](adr/0008-renderer-autonome.md).
+**Si la plateforme ne répond pas à l'étape 2**, le device repart sur sa réponse en cache. Sans ce cache, une panne
+de la plateforme empêcherait tout redémarrage, ce qui contredirait l'autonomie promise par
+[ADR-0008](adr/0008-renderer-autonome.md). Un token refusé, lui, arrête le device : chaque cas est dans
+[PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap).
 
 ## Frontière de confiance
 

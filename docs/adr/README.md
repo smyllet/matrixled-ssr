@@ -46,3 +46,4 @@ rouvre en refaisant toute l'analyse.
 | [0025](0025-un-seul-depot.md) | Un seul dépôt pour la plateforme, le renderer et le firmware, vecteurs de test du protocole partagés | Accepté |
 | [0026](0026-registre-complet-a-chaque-changement.md) | Le registre complet envoyé au renderer à chaque changement, sans version ni différentiel | Accepté |
 | [0027](0027-contact-et-etat-local-du-renderer.md) | Ce qui compte comme un contact, et où le renderer garde son état | Accepté |
+| [0028](0028-verification-tls-du-firmware.md) | Le firmware vérifie TLS avec les autorités de Mozilla, sans repli sur `ws://` | Accepté |

@@ -159,6 +159,8 @@ Les versions, exactes, sont dans [`firmware/platformio.ini`](../firmware/platfor
 | Dalle | Adafruit Protomatter | ESP32-HUB75-MatrixPanel-DMA : son README déconseille la MatrixPortal S3 quand le WiFi est actif |
 | WebSocket | `links2004/WebSockets` | `ArduinoWebsockets` et `esp_websocket_client`, voir plus bas |
 | NeoPixel de statut | Adafruit NeoPixel | — |
+| Bootstrap | `HTTPClient` et `NetworkClientSecure`, fournis par le framework | — |
+| JSON du bootstrap | ArduinoJson | — |
 
 ### Perte de couleur
 
@@ -184,6 +186,21 @@ pings. Lu dans ses sources (2.7.3), il a trois limites :
 - **`esp_websocket_client`** d'Espressif : maintenu, mais absent du framework Arduino précompilé. Il faudrait
   construire aussi ESP-IDF, et réassembler les frames, qu'il livre par morceaux.
 
+### TLS
+
+Les autorités de Mozilla sont embarquées dans le framework, environ 66 Ko de flash
+([ADR-0028](adr/0028-verification-tls-du-firmware.md)). Lu dans ses sources et dans celles de `links2004/WebSockets` :
+
+- `links2004/WebSockets` accepte **tout certificat**, sans le dire, si on ne lui donne ni autorité ni bundle. Le firmware
+  lui passe donc l'adresse et la taille du bundle. Elle les garde, et les redonne à chaque connexion qu'elle ouvre ;
+- les dates des certificats ne sont pas vérifiées : `CONFIG_MBEDTLS_HAVE_TIME_DATE` est désactivé dans le framework
+  précompilé ;
+- les tampons d'une connexion TLS vont en RAM interne, au moins 32 Ko. Le firmware ferme donc la connexion à la plateforme
+  avant d'ouvrir celle du renderer ;
+- la négociation TLS est limitée à 10 s vers la plateforme, mais à **120 s** vers le renderer : `links2004/WebSockets` ne
+  permet pas de changer cette valeur. Un serveur muet peut donc bloquer le firmware pendant ce temps. La dalle reste
+  affichée.
+
 ## Bibliothèques du firmware V1
 
 Références utiles, telles qu'employées dans le `platformio.ini` V1 :
@@ -198,9 +215,9 @@ lib_deps =
     gilmaimon/ArduinoWebsockets@^0.5.4      ; client WebSocket
 ```
 
-`AnimatedGIF` et `ArduinoJson`, présents en V1, ne sont plus nécessaires : le décodage GIF relevait de
-l'approche par clip pré-rendu ([ADR-0001](adr/0001-streaming-de-frames.md)), et le protocole device ne
-transporte aucun JSON.
+`AnimatedGIF`, présent en V1, n'est plus nécessaire : le décodage GIF relevait de l'approche par clip pré-rendu
+([ADR-0001](adr/0001-streaming-de-frames.md)). `ArduinoJson` ne sert plus qu'au bootstrap : les messages échangés avec
+le renderer sont binaires.
 
 > **Note sur l'authentification.** Le firmware V1 utilisait `client.addHeader("token", …)`. Cette approche n'est
 > plus retenue : l'authentification se fait désormais par premier message binaire, pour rester implémentable
