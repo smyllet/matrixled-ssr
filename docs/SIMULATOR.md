@@ -24,7 +24,10 @@ des messages. Elle ne se reconnecte pas seule.
    [relier le renderer à la plateforme](../renderer/README.md#lancer).
 2. Dans le dashboard, créer un device simulateur de 64×32, assigné à ce renderer et à une scène de 64×32. Le token
    affiché à la création ne sert pas : le simulateur en demande un nouveau.
-3. Ouvrir http://localhost:3000/simulator, choisir le device et cliquer sur « Connecter ».
+3. Donner un texte à la scène : dans la liste des scènes, cliquer sur « Modifier les textes », ajouter un texte et
+   enregistrer. Sans texte, l'image est noire.
+4. Ouvrir http://localhost:3000/simulator, choisir le device et cliquer sur « Connecter ». Un texte enregistré ensuite
+   s'affiche sans se reconnecter.
 
 Ce que l'image doit montrer est décrit dans [renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
 

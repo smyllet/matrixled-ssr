@@ -140,6 +140,11 @@ VineJS à l'écriture. Le précédent existe : la V1 validait déjà sa configur
 Les nœuds sont dessinés **dans l'ordre**, le dernier par-dessus, sur un fond noir. Une scène sans nœud est noire. Un nœud
 de `type` inconnu, ou dont un champ est invalide, est refusé par une erreur de validation.
 
+Le dashboard modifie cette configuration sur la page `/scenes/<id>`, ouverte depuis la liste des scènes. Elle ajoute,
+modifie, réordonne et supprime des textes, puis enregistre le `config` entier. Elle vérifie les mêmes règles que l'API,
+et une erreur s'affiche sous le champ concerné sans effacer la saisie. Elle n'a pas d'aperçu : le
+[simulateur](SIMULATOR.md) montre le résultat.
+
 #### Le nœud `text`
 
 Une ligne de texte, fixe ou défilante. Deux lignes sont deux nœuds.
