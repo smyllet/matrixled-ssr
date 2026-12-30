@@ -43,7 +43,7 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Dashboard Nuxt — listes, création, édition, notifications temps réel | Partiel |
 | Spécifications | À jour |
 | Renderer Go | Partiel : sert les devices que la plateforme lui assigne, toute scène affichant la même mire. Il garde son registre sur disque et applique le bail de chaque device. Pas de remontée d'état |
-| Firmware | Minimal : affiche les frames sur la dalle, WiFi, adresse du renderer et token venant de la configuration locale. Ni bootstrap, ni `STATUS_UPDATE` |
+| Firmware | Partiel : demande l'adresse de son renderer à la plateforme, la garde en cache et affiche les frames sur la dalle. WiFi, adresse de la plateforme et token viennent de la configuration locale. Pas de `STATUS_UPDATE` |
 | Simulateur | Partiel : une page qui ouvre un device simulateur, par rotation du credential et bootstrap, et affiche les frames. Ni `STATUS_UPDATE`, ni reconnexion automatique |
 
 Le code est en retard sur les specs : celles-ci décrivent la cible. L'écart se lit dans les

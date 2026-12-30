@@ -1,15 +1,21 @@
-// Adapter between the board and lib/device_core: WiFi, the WebSocket, the panel,
-// the status pixel and the serial log. The decisions on messages, pixels and
-// delays are in the library, where they are tested.
+// Adapter between the board and lib/device_core: WiFi, the platform, the renderer, the
+// panel, the status pixel and the serial log. The decisions on addresses, messages,
+// pixels and delays are in the library, where they are tested.
 #include <Adafruit_NeoPixel.h>
 #include <Adafruit_Protomatter.h>
 #include <Arduino.h>
-#include <WebSocketsClient.h>
 #include <WiFi.h>
+#include <device_core/addresses.h>
 #include <device_core/backoff.h>
+#include <device_core/bootstrap.h>
 #include <device_core/codec.h>
 #include <device_core/display.h>
 #include <device_core/session.h>
+#include <device_core/url.h>
+
+#include "cache_store.h"
+#include "platform_client.h"
+#include "renderer_socket.h"
 
 #if !__has_include("settings.h")
 #error "Copy include/settings.example.h to include/settings.h and fill it in."
@@ -41,6 +47,7 @@ constexpr uint32_t kLibraryReconnectMs = 500;
 
 // Status pixel, as 0xRRGGBB. Documented in README.md.
 constexpr uint32_t kYellow = 0x141000;
+constexpr uint32_t kCyan = 0x001014;
 constexpr uint32_t kBlue = 0x000018;
 constexpr uint32_t kPurple = 0x100014;
 constexpr uint32_t kGreen = 0x001400;
@@ -57,21 +64,6 @@ constexpr uint8_t kStatusPixelPin = 4;
 // 6 would only add shades of green, for half the refresh rate: see docs/HARDWARE.md.
 constexpr uint8_t kBitDepth = 5;
 
-class RendererSocket : public WebSocketsClient {
- public:
-  // The library reconnects on its own schedule as long as loop() is called. The
-  // state is what tells that an attempt is over, before it starts another one.
-  bool closed() const { return _client.status == WSC_NOT_CONNECTED; }
-
-  // The library keeps the missed pongs of the previous connection, and counts one
-  // before the first ping unless a pong is marked as received.
-  void resetHeartbeat() {
-    _client.lastPing = millis();
-    _client.pongReceived = true;
-    _client.pongTimeoutCount = 0;
-  }
-};
-
 enum class Phase { WifiConnecting, RendererConnecting, Handshake, Displaying, Waiting };
 
 Adafruit_Protomatter matrix(kPanelWidth, kBitDepth, 1, rgbPins, sizeof(addrPins), addrPins,
@@ -80,6 +72,10 @@ Adafruit_NeoPixel statusPixel(1, kStatusPixelPin, NEO_GRB + NEO_KHZ800);
 RendererSocket renderer;
 Session session;
 Backoff backoff;
+Bootstrap bootstrap(cacheKey(PLATFORM_URL, DEVICE_TOKEN, {kPanelWidth, kPanelHeight}));
+Url platform;
+// Empty until the platform, or the cache, has given them.
+AddressList addresses;
 
 Phase phase = Phase::Waiting;
 uint32_t phaseStartedAt = 0;
@@ -115,32 +111,107 @@ bool phaseLasted(uint32_t ms) { return millis() - phaseStartedAt >= ms; }
   }
 }
 
-void connectRenderer() {
-  Serial.printf("[renderer] Connecting to ws://%s:%d/\n", RENDERER_HOST, RENDERER_PORT);
-  connectionRefused = false;
-  renderer.resetHeartbeat();
-  enter(Phase::RendererConnecting, kBlue);
+const char *schemeName(Scheme scheme) {
+  switch (scheme) {
+    case Scheme::Http: return "http";
+    case Scheme::Https: return "https";
+    case Scheme::Ws: return "ws";
+    case Scheme::Wss: return "wss";
+    case Scheme::Unknown: break;
+  }
+  return "?";
 }
 
-void connect() {
-  if (WiFi.status() == WL_CONNECTED) {
-    connectRenderer();
-    return;
-  }
-  Serial.printf("[wifi] Connecting to \"%s\"\n", WIFI_SSID);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  enter(Phase::WifiConnecting, kYellow);
+void logAddress(const char *label, const Url &url) {
+  Serial.printf("%s %s://%s:%u%s\n", label, schemeName(url.scheme), url.host.c_str(), url.port,
+                url.target.c_str());
 }
 
 // Ends the current attempt or session. The last frame stays on the panel.
 void retryLater(uint32_t color) {
   if (phase == Phase::Displaying && phaseLasted(kStableSessionMs)) backoff.reset();
   renderer.disconnect();
+  addresses.restart();
   if (WiFi.status() != WL_CONNECTED) WiFi.disconnect();
 
   retryDelayMs = backoff.nextDelayMs(esp_random());
   Serial.printf("[retry] Next attempt in %.1f s\n", retryDelayMs / 1000.0);
   enter(Phase::Waiting, color);
+}
+
+void connectRenderer() {
+  logAddress("[renderer] Connecting to", addresses.current());
+  connectionRefused = false;
+  renderer.open(addresses.current());
+  enter(Phase::RendererConnecting, kBlue);
+}
+
+// Asks the platform for the addresses of the renderer, then connects to the first one.
+void askPlatform() {
+  logAddress("[platform] Asking", platform);
+  setStatus(kCyan);
+  const PlatformReply reply = requestBootstrap(platform, DEVICE_TOKEN);
+  if (reply.status <= 0 && WiFi.status() != WL_CONNECTED) {
+    // Says nothing about the platform: not a reason to use the cache.
+    Serial.println("[wifi] Connection lost");
+    retryLater(kOrange);
+    return;
+  }
+
+  const BootstrapAction action =
+      bootstrap.handle(reply.status, reply.body.data(), reply.body.size());
+  if (bootstrap.cacheChanged() && !writeCache(bootstrap.cache())) {
+    Serial.println("[platform] The cache could not be written");
+  }
+
+  switch (action) {
+    case BootstrapAction::UseResponse:
+      Serial.println("[platform] Renderer address received");
+      break;
+    case BootstrapAction::UseCache:
+      Serial.printf("[platform] No usable answer: %s. Using the last known address\n",
+                    describeFailure(reply.status).c_str());
+      break;
+    case BootstrapAction::Unavailable:
+      Serial.printf("[platform] No usable answer: %s. No known address to use\n",
+                    describeFailure(reply.status).c_str());
+      retryLater(kOrange);
+      return;
+    case BootstrapAction::NoAddress:
+      Serial.println("[platform] No usable renderer address: is the renderer running?");
+      retryLater(kOrange);
+      return;
+    case BootstrapAction::PanelMismatch: {
+      const PanelSize declared = bootstrap.declaredPanel();
+      Serial.printf("[platform] The device is declared as %ux%u, this firmware drives %ux%u\n",
+                    declared.width, declared.height, kPanelWidth, kPanelHeight);
+      retryLater(kRed);
+      return;
+    }
+    case BootstrapAction::TokenRefused:
+      halt("the platform refused DEVICE_TOKEN, check that it is the one of the device");
+  }
+
+  addresses.set(bootstrap.addresses());
+  connectRenderer();
+}
+
+void connectOverWifi() {
+  if (addresses.empty()) {
+    askPlatform();
+  } else {
+    connectRenderer();
+  }
+}
+
+void connect() {
+  if (WiFi.status() == WL_CONNECTED) {
+    connectOverWifi();
+    return;
+  }
+  Serial.printf("[wifi] Connecting to \"%s\"\n", WIFI_SSID);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  enter(Phase::WifiConnecting, kYellow);
 }
 
 void logRendererError(const ErrorMessage &error) {
@@ -246,6 +317,10 @@ void setup() {
   if (encodeDeviceHello(kHello, message, sizeof(message)) == 0) {
     halt("DEVICE_TOKEN must be ASCII, 255 characters at most");
   }
+  if (!bootstrapUrl(PLATFORM_URL, platform)) {
+    halt("PLATFORM_URL must look like http://192.168.1.10:3000, with nothing after the port");
+  }
+  bootstrap.load(readCache());
 
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -255,8 +330,6 @@ void setup() {
   WiFi.setSleep(false);
 
   // The library sets TCP_NODELAY itself, and answers pings.
-  // The empty subprotocol replaces its default, "arduino", unknown to the protocol.
-  renderer.begin(RENDERER_HOST, RENDERER_PORT, "/", "");
   renderer.setReconnectInterval(kLibraryReconnectMs);
   renderer.enableHeartbeat(kPingIntervalMs, kPongTimeoutMs, kMissedPongs);
   renderer.onEvent(onSocketEvent);
@@ -277,7 +350,7 @@ void loop() {
   if (phase == Phase::WifiConnecting) {
     if (WiFi.status() == WL_CONNECTED) {
       Serial.printf("[wifi] Connected, address %s\n", WiFi.localIP().toString().c_str());
-      connectRenderer();
+      connectOverWifi();
     } else if (phaseLasted(kWifiTimeoutMs)) {
       Serial.println(WiFi.status() == WL_NO_SSID_AVAIL
                          ? "[wifi] Network not found: check WIFI_SSID, 2.4 GHz only"
@@ -301,9 +374,17 @@ void loop() {
     halt("the renderer refused DEVICE_TOKEN, check that it is the one it expects");
   } else if (connectionRefused) {
     retryLater(kRed);
+  } else if (renderer.closed() && phase == Phase::RendererConnecting) {
+    Serial.println(addresses.current().encrypted()
+                       ? "[renderer] Unreachable, or its certificate is refused"
+                       : "[renderer] Unreachable");
+    if (addresses.next()) {
+      connectRenderer();
+    } else {
+      retryLater(kOrange);
+    }
   } else if (renderer.closed()) {
-    Serial.println(phase == Phase::RendererConnecting ? "[renderer] Unreachable"
-                                                      : "[renderer] Connection lost");
+    Serial.println("[renderer] Connection lost");
     retryLater(kOrange);
   } else if (phase == Phase::RendererConnecting) {
     if (renderer.isConnected()) sendHello();
