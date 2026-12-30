@@ -42,7 +42,9 @@ RENDERER_LISTEN_ADDR=0.0.0.0:8889 RENDERER_ENDPOINTS=ws://192.168.1.10:8889/ \
 RENDERER_PLATFORM_URL=http://localhost:3333 RENDERER_TOKEN=mxr_… go run ./cmd/renderer
 ```
 
-Le device se connecte à la racine, `ws://127.0.0.1:8889/`. La connexion n'est pas chiffrée : le token circule en
+Le device se connecte à `ws://127.0.0.1:8889/`. Le chemin est ignoré, pour qu'un reverse proxy puisse s'en servir afin de
+partager un nom de domaine entre le renderer et la plateforme, par exemple `wss://matrixled.example.com/device-stream`. Sans
+proxy, la connexion n'est pas chiffrée : le token circule en
 clair. Tant qu'aucun registre n'a été reçu ni relu du disque, la connexion est refusée par une
 réponse HTTP `503`, que le device réessaie.
 Pour voir l'image sans matériel, voir le

@@ -186,6 +186,45 @@ func TestRun(t *testing.T) {
 		}
 	})
 
+	t.Run("109-3 a device is accepted on the path a reverse proxy routes to the renderer", func(t *testing.T) {
+		endpoints := make(chan string, 1)
+		platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			conn, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				return
+			}
+			defer conn.CloseNow()
+			_, data, err := conn.Read(r.Context())
+			var hello struct{ Payload control.Hello }
+			if err != nil || json.Unmarshal(data, &hello) != nil || len(hello.Payload.Endpoints) != 1 {
+				t.Errorf("hello = %s, %v", data, err)
+				return
+			}
+			conn.Write(r.Context(), websocket.MessageText, sync)
+			endpoints <- hello.Payload.Endpoints[0]
+			conn.Read(r.Context())
+		}))
+		defer platform.Close()
+		_, stop, _ := startRenderer(t, platform.URL, newStatePath(t))
+		defer stop()
+		endpoint := waitFor(t, "renderer.hello", endpoints) + "device-stream"
+
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		for {
+			conn, response, err := websocket.Dial(ctx, endpoint, nil)
+			if err == nil {
+				conn.CloseNow()
+				return
+			}
+			// No registry yet, see above. Anything else is final.
+			if response == nil || response.StatusCode != http.StatusServiceUnavailable {
+				t.Fatal(err)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	})
+
 	t.Run("89-7 a refused renderer that never had a registry exits with the cause", func(t *testing.T) {
 		platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)

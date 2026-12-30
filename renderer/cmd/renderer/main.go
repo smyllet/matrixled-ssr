@@ -73,7 +73,9 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	hasRegistry.Store(restore(file, devices, log))
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", devices)
+	// Any path: behind a reverse proxy sharing one domain, the path is what tells
+	// the renderer from the platform, and the proxy forwards it unchanged.
+	mux.Handle("GET /", devices)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
