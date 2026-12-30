@@ -4,8 +4,8 @@ Calcule les images et les envoie aux devices par le [protocole device](../docs/P
 plateforme, par le [protocole de contrôle](../docs/PROTOCOL-CONTROL.md), quels devices servir et quelles scènes ils
 affichent.
 
-Il est **incomplet** : toute scène affiche la même mire animée, à sa géométrie et à sa cadence, quel que soit son
-contenu. Il ne remonte ni état ni métriques.
+Il est **incomplet** : il ne dessine que des textes, fixes ou défilants, seule primitive du
+[catalogue](../docs/DATA-MODEL.md#configuration-de-scène) à ce jour. Il ne remonte ni état ni métriques.
 
 ## Lancer
 
@@ -79,15 +79,48 @@ Le dernier registre et la date du dernier contact sont écrits dans `RENDERER_ST
 
 ## Ce que la scène doit montrer
 
-Un F orange, à la taille de la scène, qui traverse la dalle de gauche à droite, à l'endroit. Les coins sont rouge en haut à gauche, vert en
-haut à droite, bleu en bas à gauche, blanc en bas à droite. Le fond rougit vers la droite et bleuit vers le bas. Un device
-sans scène est noir.
+Ses textes, sur un fond noir. Un device sans scène est noir, comme une scène sans nœud : c'est le cas de celles que crée le
+dashboard, qui n'a pas encore d'éditeur.
+
+Pour créer une scène avec du texte, se connecter au dashboard et exécuter dans la console du navigateur :
+
+```js
+await fetch('/api/v1/scenes', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    name: 'Textes',
+    width: 64,
+    height: 32,
+    targetFps: 30,
+    config: {
+      version: 1,
+      nodes: [
+        { type: 'text', text: 'Cœur', x: 0, y: 0, color: '#40d0ff' },
+        { type: 'text', text: 'Été à Nîmes', x: 64, y: 16, color: '#ffb020', scroll: { direction: 'left', speed: 20 } },
+      ],
+    },
+  }),
+}).then((response) => response.json())
+```
+
+Puis assigner la scène au device dans le dashboard. Il doit montrer « Cœur » en bleu clair, immobile en haut à gauche, et
+« Été à Nîmes » en orange, qui entre par la droite, sort par la gauche et revient toutes les 6,5 s.
+
+`PATCH /api/v1/scenes/<id>`, avec le même `config`, modifie une scène existante. Les champs sont décrits dans
+[DATA-MODEL.md](../docs/DATA-MODEL.md#le-nœud-text).
+
+Une scène dont le renderer ne sait pas dessiner le `config` est noire, et le journal affiche `scene refused` avec la raison.
 
 ## Frames envoyées
 
 Chaque connexion reçoit d'abord une `FULL_FRAME`, puis la plus petite des deux frames, ou rien si l'image n'a pas changé
-([arbitrage](../docs/PROTOCOL-DEVICE.md#arbitrage-full--delta)). Sur la mire en 64×32 à 30 FPS, 28 pixels changent par
-image : 147 octets au lieu de 6 153, soit 4 410 octets par seconde au lieu de 184 590, hors en-têtes WebSocket et TCP.
+([arbitrage](../docs/PROTOCOL-DEVICE.md#arbitrage-full--delta)). Un texte fixe n'envoie
+donc plus rien une fois affiché.
+
+Mesure sur un tour complet de « Été à Nîmes », en `medium` à 20 pixels par seconde, seul sur une scène de 64×32 à 30 FPS :
+129 images envoyées sur 195, de 503 octets en moyenne et 972 au plus au lieu de 6 153. Soit environ 10 000 octets par seconde,
+au lieu de 184 590 avec une `FULL_FRAME` par image, hors en-têtes WebSocket et TCP.
 
 Un firmware antérieur à la réception des `DELTA_FRAME` ferme la connexion à la première qu'il reçoit :
 [le reflasher](../firmware/README.md#compiler-flasher-suivre).
@@ -103,4 +136,4 @@ Un firmware antérieur à la réception des `DELTA_FRAME` ferme la connexion à 
 | `internal/state` | Le fichier d'état : registre et dernier contact |
 | `internal/credential` | Lecture des tokens, vérification des empreintes scrypt |
 | `internal/device` | Connexions des devices, leur bail, une boucle de rendu par scène affichée |
-| `internal/scene` | La mire, et son agrandissement |
+| `internal/scene` | Lecture du `config` d'une scène, dessin de ses textes, agrandissement. Contient les [polices](internal/scene/fonts/README.md) |

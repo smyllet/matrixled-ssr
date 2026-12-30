@@ -51,8 +51,8 @@ func TestDecodeSharedExample(t *testing.T) {
 	}
 
 	output, err := r.Output(first)
-	want := Output{Scene: Scene{ID: sceneID, Version: 12, Width: 64, Height: 32, TargetFPS: 30}, Scale: 2, Every: 2, FPS: 15}
-	if err != nil || output != want {
+	want := Output{Scene: Scene{ID: sceneID, Version: 12, Width: 64, Height: 32, TargetFPS: 30, Config: output.Scene.Config}, Scale: 2, Every: 2, FPS: 15}
+	if err != nil || output != want || !strings.Contains(output.Scene.Config, "Cœur") {
 		t.Errorf("output = %+v, %v, want %+v", output, err, want)
 	}
 	if output, err := r.Output(second); err != nil || !output.Black() || output.FPS != 1 {
@@ -102,6 +102,46 @@ func TestDecodeRejects(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+func TestSceneConfig(t *testing.T) {
+	decode := func(t *testing.T, config string) (Output, error) {
+		t.Helper()
+		r, err := Decode([]byte(`{"scenes":[{"scene_id":"s","version":1,"width":3,"height":2,"target_fps":30` + config + `}],` +
+			`"devices":[{"device_id":"d","token_prefix":"p","token_hash":"h","width":3,"height":2,"brightness":1,"offline_grace":null,"scene_id":"s"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		device, _ := r.Device("d")
+		return r.Output(device)
+	}
+
+	t.Run("107-3 a config decoded twice gives equal scenes, however it is written", func(t *testing.T) {
+		first, err := decode(t, `,"config":{"version":1,"nodes":[{"type":"text","text":"a&b","x":1,"y":2,"color":"#ffffff"}]}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The state file escapes the ampersand.
+		second, err := decode(t, `,"config": {"nodes":[{"y":2,"x":1,"color":"#ffffff","text":"a\u0026b","type":"text"}],"version":1}`)
+		if err != nil || first.Scene != second.Scene {
+			t.Errorf("%+v, %v, want %+v", second.Scene, err, first.Scene)
+		}
+		other, err := decode(t, `,"config":{"version":1,"nodes":[{"type":"text","text":"a","x":1,"y":2,"color":"#ffffff"}]}`)
+		if err != nil || first.Scene == other.Scene {
+			t.Errorf("another text gives the same scene, %v", err)
+		}
+	})
+
+	for name, config := range map[string]string{
+		"missing": "", "null": `,"config":null`, "not an object": `,"config":5`, "of another version": `,"config":{"version":2}`,
+	} {
+		t.Run("a config "+name+" gives a black output, not a refused registry", func(t *testing.T) {
+			output, err := decode(t, config)
+			if err == nil || !output.Black() {
+				t.Errorf("output = %+v, %v", output, err)
+			}
+		})
+	}
 }
 
 func TestOutput(t *testing.T) {

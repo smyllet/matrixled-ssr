@@ -43,8 +43,9 @@ type Options struct {
 	// Verify tells whether a secret matches the hash of a device. An error means
 	// that it could not tell.
 	Verify func(ctx context.Context, secret, hash string) (bool, error)
-	// Render returns a new RGB888 image, which nothing modifies afterwards.
-	Render      func(width, height, frame int) []byte
+	// Render prepares a scene, and returns what draws each of its frames: an
+	// RGB888 image, which nothing modifies afterwards.
+	Render      func(shown registry.Scene) func(frame int) []byte
 	AuthTimeout time.Duration
 	Log         *slog.Logger
 }

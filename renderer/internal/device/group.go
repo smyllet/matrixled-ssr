@@ -55,6 +55,7 @@ func (s *Server) leave(current *session) {
 
 // render evaluates a scene at its own rate and geometry until ctx is done.
 func (s *Server) render(ctx context.Context, g *group, shown registry.Scene) {
+	draw := s.Render(shown)
 	period := time.Second / time.Duration(shown.TargetFPS)
 	start := time.Now()
 	ticker := time.NewTicker(period)
@@ -68,7 +69,7 @@ func (s *Server) render(ctx context.Context, g *group, shown registry.Scene) {
 		// loop skips frames instead of slowing the scene down.
 		if frame := int(time.Since(start) / period); frame != current {
 			current = frame
-			images = map[int][]byte{1: s.Render(shown.Width, shown.Height, frame)}
+			images = map[int][]byte{1: draw(frame)}
 		}
 		s.publish(g, current, shown.Width, images)
 		select {

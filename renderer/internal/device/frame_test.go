@@ -93,13 +93,13 @@ func TestFrames(t *testing.T) {
 
 	bubble(t, "35-2 a session starts with a FULL_FRAME, then sends the changes", func(t *testing.T) {
 		h := start(t, testScenes, alone())
-		h.server.Render = dotImage // Almost black: a delta from a black image would be smaller.
+		h.server.Render = renderWith(dotImage) // Almost black: a delta from a black image would be smaller.
 		expectStart(t, h.connect(device))
 	})
 
 	bubble(t, "35-3 a reconnection starts with a FULL_FRAME again", func(t *testing.T) {
 		h := start(t, testScenes, alone())
-		h.server.Render = dotImage
+		h.server.Render = renderWith(dotImage)
 		first := h.connect(device)
 		expectStart(t, first)
 		expectStart(t, h.connect(device)) // Replaces a connection still open.
@@ -110,7 +110,7 @@ func TestFrames(t *testing.T) {
 
 	bubble(t, "35-4 an image identical to the previous one is not sent, nor numbered", func(t *testing.T) {
 		h := start(t, testScenes, alone())
-		h.server.Render = func(width, height, frame int) []byte { return testImage(width, height, frame/testFPS) }
+		h.server.Render = renderWith(func(width, height, frame int) []byte { return testImage(width, height, frame/testFPS) })
 		c := h.connect(device)
 		c.expectConfig(config(device, testFPS))
 		connected := time.Now()
@@ -123,7 +123,7 @@ func TestFrames(t *testing.T) {
 
 	bubble(t, "35-4 another scene with the same image sends nothing", func(t *testing.T) {
 		h := start(t, testScenes, alone())
-		h.server.Render = func(width, height, _ int) []byte { return testImage(width, height, 0) }
+		h.server.Render = renderWith(func(width, height, _ int) []byte { return testImage(width, height, 0) })
 		c := h.connect(device)
 		c.expectConfig(config(device, testFPS))
 		c.frame()
@@ -135,7 +135,7 @@ func TestFrames(t *testing.T) {
 
 	bubble(t, "35-4 a new brightness over a still image sends CONFIG alone", func(t *testing.T) {
 		h := start(t, testScenes, alone())
-		h.server.Render = func(width, height, _ int) []byte { return testImage(width, height, 0) }
+		h.server.Render = renderWith(func(width, height, _ int) []byte { return testImage(width, height, 0) })
 		c := h.connect(device)
 		c.expectConfig(config(device, testFPS))
 		c.frame()
@@ -154,7 +154,7 @@ func TestFrames(t *testing.T) {
 			"enlarged": {Width: 3, Height: 2, TargetFPS: 25},
 		}
 		h := startUnbuffered(t, all, devices{"a": device})
-		h.server.Render = dotImage
+		h.server.Render = renderWith(dotImage)
 		c := h.connect(device)
 		c.expectConfig(config(device, testFPS))
 

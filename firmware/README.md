@@ -162,10 +162,9 @@ Ces limites sont propres au firmware, la spec ne les fixe pas :
 1. **Mire de démarrage**, 3 s au moins et jusqu'à la première frame : trois bandes, rouge, verte et bleue de gauche à
    droite. Les coins sont blanc en haut à gauche, jaune en haut à droite, cyan en bas à gauche, magenta en bas à
    droite.
-2. **Scène du renderer** : un F orange qui traverse la dalle, à l'endroit, comme décrit dans
+2. **Scène du renderer** : un texte fixe et un texte défilant, à l'endroit, avec la scène à créer décrite dans
    [son README](../renderer/README.md#ce-que-la-scène-doit-montrer). Elle est affichée à la luminosité de `CONFIG`,
-   celle du device dans le dashboard. Le dégradé du fond, très sombre, n'a plus que deux niveaux par couleur sur la
-   dalle : il apparaît en quatre blocs, noir, rouge, bleu et violet. Voir [HARDWARE.md](../docs/HARDWARE.md#perte-de-couleur).
+   celle du device dans le dashboard.
 3. **Perte du renderer** : l'arrêter par `Ctrl+C`. L'image se fige, le pixel passe à l'orange et les délais
    s'allongent dans le journal. Le relancer : l'affichage reprend sans RESET.
 4. **Perte du WiFi** : couper le point d'accès, puis le rétablir. Même résultat.
