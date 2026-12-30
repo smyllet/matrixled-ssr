@@ -138,9 +138,9 @@ ci-dessous s'appliquent une fois toutes les adresses essayées.
 Les délais sont de 1, 2, 4, 8, 16 puis 24 s, allongés d'une part aléatoire d'un quart au plus, donc 30 s au
 maximum. Ils repartent de 1 s après 10 s d'affichage continu. La dernière image reste affichée.
 
-Un token refusé ou révoqué, par la plateforme (`401`) ou par le renderer (`ERROR 0x04` ou `0x09`), arrête les essais : le pixel clignote en rouge. Mettre dans
-`settings.h` le token actuel du device, puis flasher, ou appuyer sur RESET si le token était bon. Les autres erreurs
-donnent lieu à un nouvel essai.
+Un token refusé ou révoqué, par la plateforme (`401`) ou par le renderer (`ERROR 0x04` ou `0x09`), arrête les essais :
+le pixel clignote en rouge. Mettre dans `settings.h` le token actuel du device, puis flasher, ou appuyer sur RESET si le
+token était bon. Les autres erreurs donnent lieu à un nouvel essai.
 
 Ces limites sont propres au firmware, la spec ne les fixe pas :
 
