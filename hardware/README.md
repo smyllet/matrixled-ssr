@@ -46,7 +46,9 @@ aussi : la lumière s'étale alors au-dessus d'elles, juste derrière la façade
 | 7 | 0,4 mm | 1,2 mm |
 | 8 | 0,6 mm | 0,6 mm |
 
-Plus le haut clair est grand, plus les pixels devraient s'élargir, et plus la couleur risque de déborder sur le voisin.
+Le **6** est retenu : la grille se voit peu et les pixels restent assez nets. Sur le 5, la grille se voit trop. Le 7
+commence à être flou, et le 8 l'est franchement : plus il y a de matière claire devant le noir, plus les pixels se
+mélangent.
 
 ## Imprimer
 
