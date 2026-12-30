@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/smyllet/matrixled-ssr/renderer/internal/scene"
 )
 
 const (
@@ -25,6 +27,7 @@ type Scene struct {
 	Width     int
 	Height    int
 	TargetFPS int
+	Config    string // In its normalized form, to compare what it draws.
 }
 
 // Device is an assigned device. Its fields are comparable, so that == tells
@@ -48,16 +51,17 @@ type Registry struct {
 	devices  map[string]Device
 	byPrefix map[string]string
 	scenes   map[string]Scene
+	refused  map[string]error // Why the config of a scene can not be drawn.
 	payload  json.RawMessage
 }
 
 type scenePayload struct {
-	ID        string `json:"scene_id"`
-	Version   int    `json:"version"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-	TargetFPS int    `json:"target_fps"`
-	// The config is left out: every scene shows the test pattern.
+	ID        string          `json:"scene_id"`
+	Version   int             `json:"version"`
+	Width     int             `json:"width"`
+	Height    int             `json:"height"`
+	TargetFPS int             `json:"target_fps"`
+	Config    json.RawMessage `json:"config"`
 }
 
 type devicePayload struct {
@@ -74,7 +78,9 @@ type devicePayload struct {
 }
 
 // Decode reads the payload of a sync.full. Anything invalid rejects the whole
-// message: applied in part, it would leave a registry nobody ever described.
+// message: applied in part, it would leave a registry nobody ever described. The
+// config of a scene is the exception, for one scene not to hold back the devices
+// of every other user: Output reports it.
 func Decode(payload []byte) (*Registry, error) {
 	var content struct {
 		Scenes  *[]scenePayload  `json:"scenes"`
@@ -92,6 +98,7 @@ func Decode(payload []byte) (*Registry, error) {
 		devices:  make(map[string]Device, len(*content.Devices)),
 		byPrefix: make(map[string]string, len(*content.Devices)),
 		scenes:   make(map[string]Scene, len(*content.Scenes)),
+		refused:  make(map[string]error),
 		payload:  bytes.Clone(payload),
 	}
 	for i, p := range *content.Scenes {
@@ -120,7 +127,13 @@ func (r *Registry) addScene(p scenePayload) error {
 	if err := checkFPS("target_fps", p.TargetFPS); err != nil {
 		return err
 	}
-	r.scenes[p.ID] = Scene(p)
+	config, err := scene.Normalize(p.Config)
+	if err != nil {
+		r.refused[p.ID] = fmt.Errorf("config: %w", err)
+	}
+	r.scenes[p.ID] = Scene{
+		ID: p.ID, Version: p.Version, Width: p.Width, Height: p.Height, TargetFPS: p.TargetFPS, Config: config,
+	}
 	return nil
 }
 
@@ -236,11 +249,14 @@ type Output struct {
 func (o Output) Black() bool { return o.Scene == Scene{} }
 
 // Output resolves what a device of this registry displays. With an error, the
-// output is black: its scene can not be displayed without distorting it.
+// output is black: its scene can not be drawn, or not without distorting it.
 func (r *Registry) Output(device Device) (Output, error) {
 	black := Output{Scale: 1, Every: 1, FPS: 1}
 	if device.SceneID == "" {
 		return black, nil
+	}
+	if err := r.refused[device.SceneID]; err != nil {
+		return black, err
 	}
 	scene := r.scenes[device.SceneID]
 	scale := device.Width / scene.Width

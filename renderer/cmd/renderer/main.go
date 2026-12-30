@@ -63,7 +63,7 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 
 	devices := device.NewServer(device.Options{
 		Verify:      credential.NewVerifier().Verify,
-		Render:      scene.Render,
+		Render:      render,
 		AuthTimeout: device.DefaultAuthTimeout,
 		Log:         log,
 	})
@@ -139,6 +139,10 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	return nil
 }
 
+func render(shown registry.Scene) func(frame int) []byte {
+	return scene.New(shown.Width, shown.Height, shown.TargetFPS, shown.Config).Frame
+}
+
 // newPlatform connects the devices to the platform. applied is called after each
 // registry.
 func newPlatform(config config, devices *device.Server, applied func(), log *slog.Logger) *control.Client {
@@ -162,7 +166,7 @@ func hello(endpoints []string) control.Hello {
 		Capabilities: control.Capabilities{
 			PanelTypes:          []string{"hub75"},
 			SceneSchemaVersions: []int{1},
-			SceneNodes:          []string{}, // Not null: the platform expects a list.
+			SceneNodes:          scene.NodeTypes,
 			MaxDevices:          32,
 			MaxPixelsPerDevice:  65536,
 		},

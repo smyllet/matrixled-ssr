@@ -138,8 +138,7 @@ Un renderer auto-hébergé sera toujours en retard d'une version sur la platefor
 version et ses capacités ; Adonis **refuse d'assigner une scène** utilisant des primitives qu'il ne sait pas
 rendre, plutôt que de le laisser afficher un résultat faux.
 
-Le mécanisme est spécifié dès maintenant ; le vocabulaire de capacités se remplira au fil des primitives
-ajoutées. Voir [SELF-HOSTING.md](SELF-HOSTING.md).
+Le vocabulaire de capacités se remplit au fil des primitives ajoutées : aujourd'hui, `text` seulement. Voir [SELF-HOSTING.md](SELF-HOSTING.md).
 
 ### Révocation
 

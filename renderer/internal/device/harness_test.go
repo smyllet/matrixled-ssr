@@ -2,6 +2,7 @@ package device
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -32,6 +33,9 @@ const (
 	testPeriod = 20 * time.Millisecond
 )
 
+// emptyConfig is enough where Render draws testImage.
+const emptyConfig = `{"version":1,"nodes":[]}`
+
 var testScenes = scenes{"small": {Width: 3, Height: 2, TargetFPS: testFPS}}
 
 // alone is a registry of one device, which shows a scene of its own geometry.
@@ -56,6 +60,7 @@ func newRegistry(t *testing.T, scenes scenes, devices devices) *registry.Registr
 	for id, s := range scenes {
 		list["scenes"] = append(list["scenes"], map[string]any{
 			"scene_id": id, "version": s.Version, "width": s.Width, "height": s.Height, "target_fps": s.TargetFPS,
+			"config": json.RawMessage(cmp.Or(s.Config, emptyConfig)),
 		})
 	}
 	for id, d := range devices {
@@ -131,16 +136,22 @@ func newHarness(t *testing.T) *harness {
 			return secret == hash, nil
 		},
 		// The first byte is the frame number, the others tell the pixels apart.
-		Render: func(width, height, frame int) []byte {
+		Render: renderWith(func(width, height, frame int) []byte {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.evaluations = append(h.evaluations, evaluation{width, height, frame})
 			return testImage(width, height, frame)
-		},
+		}),
 		AuthTimeout: DefaultAuthTimeout,
 		Log:         slog.New(slog.NewTextHandler(h, nil)),
 	})
 	return h
+}
+
+func renderWith(draw func(width, height, frame int) []byte) func(registry.Scene) func(int) []byte {
+	return func(shown registry.Scene) func(int) []byte {
+		return func(frame int) []byte { return draw(shown.Width, shown.Height, frame) }
+	}
 }
 
 func testImage(width, height, frame int) []byte {

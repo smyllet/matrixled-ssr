@@ -112,14 +112,13 @@ func TestRun(t *testing.T) {
 		result, stop, logs := startRenderer(t, platform.URL, newStatePath(t))
 		endpoint := waitFor(t, "renderer.hello", endpoints)
 
-		// A nil list would be a JSON null, which the platform refuses for good.
 		declared := control.Hello{
 			Version:          version,
 			ProtocolVersions: []int{1},
 			Capabilities: control.Capabilities{
 				PanelTypes:          []string{"hub75"},
 				SceneSchemaVersions: []int{1},
-				SceneNodes:          []string{},
+				SceneNodes:          []string{"text"},
 				MaxDevices:          32,
 				MaxPixelsPerDevice:  65536,
 			},

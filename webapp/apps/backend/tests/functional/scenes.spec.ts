@@ -1,8 +1,10 @@
 import Device from '#models/device'
 import Scene from '#models/scene'
 import User from '#models/user'
+import { example, type RegistryMessage } from '#tests/control_client'
 import { platformRenderer } from '#tests/helpers'
 import { TokenService } from '#services/token_service'
+import type { ApiClient } from '@japa/api-client'
 import { test } from '@japa/runner'
 
 interface ScenePayload {
@@ -34,6 +36,38 @@ async function createUser() {
     email: `ada-${sequence}@example.test`,
     password: 'secret123',
   })
+}
+
+const TEXT_NODE = { type: 'text', text: 'Hello', x: 0, y: 9, color: '#ffb020' }
+const SCROLL = { direction: 'left', speed: 20 }
+
+function without(field: keyof typeof TEXT_NODE) {
+  return Object.fromEntries(Object.entries(TEXT_NODE).filter(([key]) => key !== field))
+}
+
+function codePoint(code: number) {
+  return String.fromCharCode(code)
+}
+
+/**
+ * Creates a scene with these nodes, then gives them to an existing scene: both
+ * ways of writing a configuration.
+ */
+async function writeNodes(client: ApiClient, nodes: unknown[]) {
+  const user = await createUser()
+  const config = { version: 1, nodes }
+  const scene = { name: 'Clock', width: 64, height: 32 }
+
+  const created = await client
+    .post('/api/v1/scenes')
+    .json({ ...scene, config })
+    .loginAs(user)
+
+  const empty = await client.post('/api/v1/scenes').json(scene).loginAs(user)
+  const { id } = sceneFrom(empty.body())
+  const patched = await client.patch(`/api/v1/scenes/${id}`).json({ config }).loginAs(user)
+
+  return { user, created, patched }
 }
 
 test.group('Scenes', () => {
@@ -171,7 +205,7 @@ test.group('Scenes', () => {
 
     const reconfigured = await client
       .patch(`/api/v1/scenes/${scene.id}`)
-      .json({ config: { version: 1, nodes: [{ type: 'text' }] } })
+      .json({ config: { version: 1, nodes: [TEXT_NODE] } })
       .loginAs(user)
 
     assert.equal(sceneFrom(reconfigured.body()).version, 3)
@@ -284,5 +318,195 @@ test.group('Scenes', () => {
     const response = await client.get('/api/v1/scenes')
 
     response.assertStatus(401)
+  })
+})
+
+test.group('Scenes | text node', () => {
+  test('107-7 refuses {title}')
+    .with([
+      { title: 'an unknown type', node: { type: 'gif' }, field: 'type' },
+      { title: 'a missing type', node: without('type'), field: 'type' },
+      { title: 'a missing text', node: without('text'), field: 'text' },
+      { title: 'an empty text', node: { ...TEXT_NODE, text: '' }, field: 'text' },
+      { title: 'a blank text', node: { ...TEXT_NODE, text: ' \n ' }, field: 'text' },
+      { title: 'a text too long', node: { ...TEXT_NODE, text: 'a'.repeat(501) }, field: 'text' },
+      { title: 'a line feed', node: { ...TEXT_NODE, text: 'a\nb' }, field: 'text' },
+      { title: 'a NUL', node: { ...TEXT_NODE, text: `a${codePoint(0)}b` }, field: 'text' },
+      {
+        title: 'a C1 control',
+        node: { ...TEXT_NODE, text: `a${codePoint(0x85)}b` },
+        field: 'text',
+      },
+      {
+        title: 'a line separator',
+        node: { ...TEXT_NODE, text: `a${codePoint(0x2028)}b` },
+        field: 'text',
+      },
+      {
+        title: 'a paragraph separator',
+        node: { ...TEXT_NODE, text: `a${codePoint(0x2029)}b` },
+        field: 'text',
+      },
+      {
+        title: 'a lone surrogate',
+        node: { ...TEXT_NODE, text: `a${codePoint(0xd83d)}b` },
+        field: 'text',
+      },
+      { title: 'a missing x', node: without('x'), field: 'x' },
+      { title: 'an x too low', node: { ...TEXT_NODE, x: -65_537 }, field: 'x' },
+      { title: 'an x too high', node: { ...TEXT_NODE, x: 65_537 }, field: 'x' },
+      { title: 'a decimal x', node: { ...TEXT_NODE, x: 1.5 }, field: 'x' },
+      { title: 'an x sent as a string', node: { ...TEXT_NODE, x: '1' }, field: 'x' },
+      { title: 'a missing y', node: without('y'), field: 'y' },
+      { title: 'a y too low', node: { ...TEXT_NODE, y: -65_537 }, field: 'y' },
+      { title: 'a y too high', node: { ...TEXT_NODE, y: 65_537 }, field: 'y' },
+      { title: 'a decimal y', node: { ...TEXT_NODE, y: 1.5 }, field: 'y' },
+      { title: 'a missing color', node: without('color'), field: 'color' },
+      { title: 'a short color', node: { ...TEXT_NODE, color: '#fff' }, field: 'color' },
+      { title: 'a color with alpha', node: { ...TEXT_NODE, color: '#ffb020ff' }, field: 'color' },
+      { title: 'a color without #', node: { ...TEXT_NODE, color: 'ffb020' }, field: 'color' },
+      { title: 'an unknown size', node: { ...TEXT_NODE, size: 'huge' }, field: 'size' },
+      {
+        title: 'a scroll without direction',
+        node: { ...TEXT_NODE, scroll: { speed: 20 } },
+        field: 'scroll.direction',
+      },
+      {
+        title: 'an unknown direction',
+        node: { ...TEXT_NODE, scroll: { ...SCROLL, direction: 'up' } },
+        field: 'scroll.direction',
+      },
+      {
+        title: 'a scroll without speed',
+        node: { ...TEXT_NODE, scroll: { direction: 'left' } },
+        field: 'scroll.speed',
+      },
+      {
+        title: 'a speed too low',
+        node: { ...TEXT_NODE, scroll: { ...SCROLL, speed: 0 } },
+        field: 'scroll.speed',
+      },
+      {
+        title: 'a speed too high',
+        node: { ...TEXT_NODE, scroll: { ...SCROLL, speed: 201 } },
+        field: 'scroll.speed',
+      },
+      {
+        title: 'a decimal speed',
+        node: { ...TEXT_NODE, scroll: { ...SCROLL, speed: 1.5 } },
+        field: 'scroll.speed',
+      },
+    ])
+    .run(async ({ client, assert }, { node, field }) => {
+      const { created, patched } = await writeNodes(client, [TEXT_NODE, node])
+
+      for (const response of [created, patched]) {
+        response.assertStatus(422)
+
+        const { errors } = response.body() as unknown as { errors: { field: string }[] }
+        assert.deepEqual(
+          errors.map((error) => error.field),
+          [`config.nodes.1.${field}`]
+        )
+      }
+    })
+
+  test('107-7 refuses a node that is not an object', async ({ client }) => {
+    const { created, patched } = await writeNodes(client, ['text'])
+
+    created.assertStatus(422)
+    patched.assertStatus(422)
+  })
+
+  test('stores {title}')
+    .with([
+      {
+        title: 'a complete node',
+        node: { ...TEXT_NODE, size: 'large', scroll: { direction: 'right', speed: 20 } },
+      },
+      { title: 'a node without its optional fields', node: TEXT_NODE },
+      { title: 'a color in capitals', node: { ...TEXT_NODE, color: '#FFB020' } },
+      {
+        title: 'the lowest values',
+        node: {
+          ...TEXT_NODE,
+          text: 'a',
+          x: -65_536,
+          y: -65_536,
+          size: 'small',
+          scroll: { direction: 'left', speed: 1 },
+        },
+      },
+      {
+        title: 'the highest values',
+        node: {
+          ...TEXT_NODE,
+          text: '😀'.repeat(500),
+          x: 65_536,
+          y: 65_536,
+          size: 'medium',
+          scroll: { direction: 'right', speed: 200 },
+        },
+      },
+    ])
+    .run(async ({ client, assert }, { node }) => {
+      const { user, created, patched } = await writeNodes(client, [node])
+
+      created.assertStatus(201)
+      patched.assertStatus(200)
+
+      for (const response of [created, patched]) {
+        const scene = sceneFrom(response.body())
+        assert.deepEqual(scene.config.nodes, [node])
+
+        const stored = await Scene.findOrFail(scene.id)
+        assert.deepEqual(stored.config.nodes as unknown[], [node])
+
+        const resubmitted = await client
+          .patch(`/api/v1/scenes/${scene.id}`)
+          .json({ config: { version: 1, nodes: [node] } })
+          .loginAs(user)
+        assert.equal(sceneFrom(resubmitted.body()).version, scene.version)
+      }
+    })
+
+  test('stores the text in NFC, and bounds that form', async ({ client, assert }) => {
+    const text = 'é'.repeat(500)
+    const { created, patched } = await writeNodes(client, [
+      { ...TEXT_NODE, text: text.normalize('NFD') },
+    ])
+
+    for (const response of [created, patched]) {
+      const stored = await Scene.findOrFail(sceneFrom(response.body()).id)
+      assert.equal(stored.config.nodes[0]!.text, text.normalize('NFC'))
+    }
+  })
+
+  test('trims the text, and drops the optional fields that are null', async ({
+    client,
+    assert,
+  }) => {
+    const { created } = await writeNodes(client, [
+      { ...TEXT_NODE, text: ` ${TEXT_NODE.text}\n`, size: null, scroll: null },
+    ])
+
+    created.assertStatus(201)
+    assert.deepEqual(sceneFrom(created.body()).config.nodes, [TEXT_NODE])
+  })
+
+  test('drops the fields it does not know', async ({ client, assert }) => {
+    const { created } = await writeNodes(client, [{ ...TEXT_NODE, blink: true }])
+
+    assert.deepEqual(sceneFrom(created.body()).config.nodes, [TEXT_NODE])
+  })
+
+  test('accepts the nodes of the shared example', async ({ client, assert }) => {
+    const { payload } = await example<RegistryMessage>('sync_full')
+    const { nodes } = payload.scenes[0]!.config as { nodes: unknown[] }
+
+    const { created } = await writeNodes(client, nodes)
+
+    created.assertStatus(201)
+    assert.deepEqual(sceneFrom(created.body()).config.nodes, nodes)
   })
 })

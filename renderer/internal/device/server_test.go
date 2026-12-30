@@ -21,6 +21,7 @@ import (
 	"github.com/smyllet/matrixled-ssr/renderer/internal/credential"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/registry"
+	"github.com/smyllet/matrixled-ssr/renderer/internal/scene"
 )
 
 func bubble(t *testing.T, name string, test func(*testing.T)) {
@@ -341,13 +342,13 @@ func TestApply(t *testing.T) {
 	bubble(t, "89-9 a pending frame of the scene that was left is not sent after the new CONFIG", func(t *testing.T) {
 		h := startUnbuffered(t, testScenes, alone())
 		var slow atomic.Bool
-		h.server.Render = func(width, height, frame int) []byte {
+		h.server.Render = renderWith(func(width, height, frame int) []byte {
 			if slow.Load() {
 				time.Sleep(time.Second)
 				frame += 100 // The new scene has to differ from the image being sent.
 			}
 			return testImage(width, height, frame)
-		}
+		})
 		c := h.connect(device)
 		c.expectConfig(config(device, testFPS))
 		time.Sleep(10*testPeriod + testPeriod/2) // Frame 0 is being sent, frame 10 is pending.
@@ -405,6 +406,17 @@ func TestApply(t *testing.T) {
 			t.Errorf("the black device received %x", data)
 		}
 	})
+}
+
+// textScene shows a part of an E, larger than its 3x2 pixels. extra adds fields to
+// the node.
+func textScene(extra string) registry.Scene {
+	node := `{"type":"text","text":"E","x":0,"y":-1,"color":"#ff0000","size":"small"` + extra + `}`
+	return registry.Scene{Width: 3, Height: 2, TargetFPS: testFPS, Config: `{"version":1,"nodes":[` + node + `]}`}
+}
+
+func renderText(shown registry.Scene) func(int) []byte {
+	return scene.New(shown.Width, shown.Height, shown.TargetFPS, shown.Config).Frame
 }
 
 func TestRendering(t *testing.T) {
@@ -505,6 +517,70 @@ func TestRendering(t *testing.T) {
 		}
 	})
 
+	bubble(t, "107-2 107-5 a still text cut by the panel is sent once", func(t *testing.T) {
+		h := start(t, scenes{"small": textScene("")}, alone())
+		h.server.Render = renderText
+		c := h.connect(alone()["a"])
+		c.expectConfig(config(alone()["a"], testFPS))
+		if pixels := c.frame(); bytes.Equal(pixels, make([]byte, len(pixels))) {
+			t.Error("black")
+		}
+		if data, err := c.tryRead(time.Minute); err == nil {
+			t.Errorf("then received %x", data)
+		}
+	})
+
+	bubble(t, "107-3 a scrolling text goes on when the registry changes around it", func(t *testing.T) {
+		scrolling := textScene(`,"scroll":{"direction":"left","speed":50}`)
+		h := start(t, scenes{"small": scrolling}, alone())
+		h.server.Render = renderText
+		c := h.connect(alone()["a"])
+		c.expectConfig(config(alone()["a"], testFPS))
+		time.Sleep(3*testPeriod + testPeriod/2)
+		same := scrolling
+		same.Config = strings.Replace(scrolling.Config, `"x":0,"y":-1`, `"y":-1,"x":0`, 1) // Written otherwise.
+		h.apply(scenes{"small": same, "other": textScene("")}, alone())
+		time.Sleep(testPeriod)
+		synctest.Wait()
+		normalized, err := scene.Normalize([]byte(scrolling.Config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		drawing := scene.New(3, 2, testFPS, normalized)
+		for frame := range 5 {
+			if got := c.frame(); !bytes.Equal(got, drawing.Frame(frame)) {
+				t.Errorf("frame %d = %v, want %v", frame, got, drawing.Frame(frame))
+			}
+		}
+	})
+
+	bubble(t, "a config that can not be drawn leaves its devices black, is logged once and affects no other", func(t *testing.T) {
+		devices := alone()
+		other := registry.Device{TokenPrefix: "pb", TokenHash: "sb", Width: 3, Height: 2, SceneID: "later"}
+		devices["b"] = other
+		list := scenes{"small": testScenes["small"], "later": testScenes["small"]}
+		later := list["later"]
+		later.Config = `{"version":1,"nodes":[{"type":"later"}]}`
+		list["later"] = later
+		h := newHarness(t)
+		h.server.Restore(newRegistry(t, list, devices), time.Now()) // As saved by a previous run.
+		h.listen()
+		h.apply(list, devices)
+
+		a, b := h.connect(devices["a"]), h.connect(other)
+		b.expectConfig(config(other, 1))
+		if pixels := b.frame(); !bytes.Equal(pixels, make([]byte, len(pixels))) {
+			t.Error("not black")
+		}
+		a.expectConfig(config(devices["a"], testFPS))
+		for range 5 {
+			a.frame()
+		}
+		if got := h.logged("scene refused"); got != 1 {
+			t.Errorf("logged %d times", got)
+		}
+	})
+
 	bubble(t, "a slow device skips to the latest frame, and delays no other", func(t *testing.T) {
 		devices := alone()
 		other := registry.Device{TokenPrefix: "pb", TokenHash: "sb", Width: 3, Height: 2, SceneID: "small"}
@@ -527,13 +603,13 @@ func TestRendering(t *testing.T) {
 	bubble(t, "a late loop skips frames and keeps pace", func(t *testing.T) {
 		h := start(t, testScenes, alone())
 		var frames []int
-		h.server.Render = func(width, height, frame int) []byte {
+		h.server.Render = renderWith(func(width, height, frame int) []byte {
 			frames = append(frames, frame)
 			if frame == 2 {
 				time.Sleep(testPeriod * 5 / 2)
 			}
 			return testImage(width, height, frame)
-		}
+		})
 		h.connect(alone()["a"])
 		time.Sleep(7*testPeriod + testPeriod/2)
 		synctest.Wait()

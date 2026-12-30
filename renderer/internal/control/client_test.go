@@ -32,7 +32,7 @@ var testHello = Hello{
 	Capabilities: Capabilities{
 		PanelTypes:          []string{"hub75"},
 		SceneSchemaVersions: []int{1},
-		SceneNodes:          []string{},
+		SceneNodes:          []string{"text"},
 		MaxDevices:          32,
 		MaxPixelsPerDevice:  65536,
 	},

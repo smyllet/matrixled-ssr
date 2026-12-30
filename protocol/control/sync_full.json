@@ -12,7 +12,27 @@
         "target_fps": 30,
         "config": {
           "version": 1,
-          "nodes": []
+          "nodes": [
+            {
+              "type": "text",
+              "text": "Été à Nîmes",
+              "x": 0,
+              "y": 9,
+              "color": "#ffb020",
+              "size": "medium",
+              "scroll": {
+                "direction": "left",
+                "speed": 20
+              }
+            },
+            {
+              "type": "text",
+              "text": "Cœur",
+              "x": 0,
+              "y": 0,
+              "color": "#40d0ff"
+            }
+          ]
         }
       }
     ],

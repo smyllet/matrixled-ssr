@@ -1,78 +1,123 @@
-// Package scene draws what the scenes show. For now all of them show the same
-// animated test pattern, whatever their configuration.
+// Package scene draws what the scenes show. The reference is the scene section of
+// docs/DATA-MODEL.md.
 package scene
 
-import "github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
+import (
+	"encoding/hex"
+	"math/bits"
 
-const (
-	maxCornerSize = 3
-
-	// levels is the number of steps of each background gradient. It is kept dark,
-	// for the glyph and the corners to stand out.
-	levels = 32
-
-	glyphWidth  = 5
-	glyphHeight = 7
+	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
 )
 
-type color [3]uint8
-
-var (
-	red    = color{255, 0, 0}
-	green  = color{0, 255, 0}
-	blue   = color{0, 0, 255}
-	white  = color{255, 255, 255}
-	orange = color{255, 128, 0}
-)
-
-// An F has no symmetry: mirrored, rotated or transposed, it no longer reads.
-var glyph = [glyphHeight]string{
-	"#####",
-	"#    ",
-	"#    ",
-	"#### ",
-	"#    ",
-	"#    ",
-	"#    ",
+// Drawing is a scene ready to be drawn. It is never modified.
+type Drawing struct {
+	width, height int
+	targetFPS     int
+	texts         []text
+	still         []byte // The only image of a scene where nothing moves, or nil.
 }
 
-// Render draws the given frame into a new RGB888 row-major image. An orange F
-// crosses the panel from left to right, one pixel per frame. The corners are red,
-// green, blue and white in reading order, and the background gets redder
-// rightwards, bluer downwards. A panel too small for the F shows a part of it.
-func Render(width, height, frame int) []byte {
-	pixels := make([]byte, width*height*3)
-	set := func(x, y int, c color) {
-		copy(pixels[protocol.PixelOffset(width, x, y):], c[:])
-	}
+// text is a line of characters.
+type text struct {
+	font   *font
+	glyphs []glyph
+	width  int
+	x, y   int
+	color  [3]byte
+	speed  int // In pixels per second, negative leftwards and 0 when still.
+}
 
-	for y := range height {
-		for x := range width {
-			set(x, y, color{uint8(x * levels / width), 0, uint8(y * levels / height)})
+// New prepares a scene from its normalized config. One that Normalize refuses is
+// black.
+func New(width, height, targetFPS int, config string) *Drawing {
+	d := &Drawing{width: width, height: height, targetFPS: targetFPS}
+	nodes, _ := decode([]byte(config))
+	moving := false
+	for _, node := range nodes {
+		t := newText(node)
+		if t.y >= height || t.y+t.font.height <= 0 {
+			continue
+		}
+		d.texts = append(d.texts, t)
+		moving = moving || t.speed != 0
+	}
+	if !moving {
+		d.still = d.draw(0)
+	}
+	return d
+}
+
+func newText(node textNode) text {
+	t := text{font: fonts[*node.Size](), x: *node.X, y: *node.Y}
+	hex.Decode(t.color[:], []byte(node.Color[1:]))
+	for _, character := range node.Text {
+		t.glyphs = append(t.glyphs, t.font.glyph(character))
+	}
+	t.width = len(t.glyphs) * t.font.width
+	if node.Scroll != nil {
+		t.speed = node.Scroll.Speed
+		if node.Scroll.Direction == "left" {
+			t.speed = -t.speed
 		}
 	}
+	return t
+}
 
-	cornerSize := min(maxCornerSize, width/2, height/2)
-	for y := range cornerSize {
-		for x := range cornerSize {
-			set(x, y, red)
-			set(width-1-x, y, green)
-			set(x, height-1-y, blue)
-			set(width-1-x, height-1-y, white)
-		}
+// Frame returns the given frame as an RGB888 row-major image, which must not be
+// modified.
+func (d *Drawing) Frame(frame int) []byte {
+	if d.still != nil {
+		return d.still
 	}
+	return d.draw(frame)
+}
 
-	// Less than half of each side, so that the F leaves the corners visible.
-	scale := max(1, min(height/(2*glyphHeight), width/(2*glyphWidth)))
-	top := max(0, (height-glyphHeight*scale)/2)
-	for row := range min(glyphHeight*scale, height) {
-		for column := range min(glyphWidth*scale, width) {
-			if glyph[row/scale][column/scale] == '#' {
-				set((frame+column)%width, top+row, orange)
+func (d *Drawing) draw(frame int) []byte {
+	pixels := make([]byte, d.width*d.height*3)
+	for i := range d.texts {
+		t := &d.texts[i]
+		t.draw(pixels, d.width, d.height, t.left(d.width, d.targetFPS, frame))
+	}
+	return pixels
+}
+
+// left returns the abscissa of the text. It depends on the frame number only, so
+// that skipped frames do not slow the text down.
+func (t *text) left(sceneWidth, targetFPS, frame int) int {
+	if t.speed == 0 {
+		return t.x
+	}
+	distance := int64(frame) * int64(max(t.speed, -t.speed)) / int64(targetFPS)
+	if t.speed < 0 {
+		distance = -distance
+	}
+	// A text that left the scene entirely comes back from the opposite edge.
+	period := int64(sceneWidth + t.width)
+	offset := (int64(t.x) + distance + int64(t.width)) % period
+	if offset < 0 {
+		offset += period
+	}
+	return int(offset) - t.width
+}
+
+// draw paints the lit pixels of the text that are inside the scene.
+func (t *text) draw(pixels []byte, width, height, left int) {
+	top, bottom := max(0, -t.y), min(t.font.height, height-t.y)
+	for i := max(0, -left/t.font.width); i < len(t.glyphs); i++ {
+		cell := left + i*t.font.width
+		if cell >= width {
+			return
+		}
+		for row := top; row < bottom; row++ {
+			for lit := t.glyphs[i][row]; lit != 0; {
+				column := bits.LeadingZeros32(lit)
+				lit &^= 1 << (31 - column)
+				if x := cell + column; x >= 0 && x < width {
+					copy(pixels[protocol.PixelOffset(width, x, t.y+row):], t.color[:])
+				}
 			}
 		}
 	}
-	return pixels
 }
 
 // Expand turns each pixel into a block of scale×scale pixels, which loses and
