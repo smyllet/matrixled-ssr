@@ -187,15 +187,24 @@ empreintes des mots de passe : le copier hors du serveur, avec les variables de 
 
 Sur un nouveau serveur, commencer par [installer](#installer), avec la version de la sauvegarde ou une plus récente.
 
-**La restauration efface la base actuelle.** Vérifier que le fichier est lisible, avec la dernière commande ci-dessus, puis :
+La sauvegarde est d'abord restaurée à côté de la base actuelle, avec le nom de son fichier :
+
+```bash
+docker exec "$(matrixled postgres)" dropdb --username=matrixled --if-exists matrixled_restored
+docker exec "$(matrixled postgres)" createdb --username=matrixled matrixled_restored
+docker exec -i "$(matrixled postgres)" \
+  pg_restore --username=matrixled --dbname=matrixled_restored --exit-on-error < matrixled-2026-12-30-1200.dump \
+  && echo 'Restauration réussie'
+```
+
+**Sans `Restauration réussie`, s'arrêter là** : la base actuelle est intacte et la plateforme est toujours en service. Sinon,
+remplacer l'ancienne base, **ce qui l'efface** :
 
 ```bash
 docker stop "$(matrixled renderer)" "$(matrixled webapp)"
-
-docker exec "$(matrixled postgres)" dropdb --username=matrixled --force matrixled
-docker exec "$(matrixled postgres)" createdb --username=matrixled matrixled
-docker exec -i "$(matrixled postgres)" \
-  pg_restore --username=matrixled --dbname=matrixled --exit-on-error < matrixled-2026-12-30-1200.dump
+docker exec "$(matrixled postgres)" dropdb --username=matrixled --maintenance-db=postgres --force matrixled
+docker exec "$(matrixled postgres)" psql --username=matrixled --dbname=postgres \
+  --command='ALTER DATABASE matrixled_restored RENAME TO matrixled'
 ```
 
 Puis redémarrer, la webapp d'abord. Pour revenir à une ancienne version, changer plutôt `MATRIXLED_VERSION` et redéployer.
