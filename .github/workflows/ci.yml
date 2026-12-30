@@ -1,15 +1,18 @@
 name: CI
 
+# A push to main and a release tag run it through main.yml and release.yml.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the previous run. Called by a workflow,
+# github.ref is the one of the caller: each run has its own group, so that a push
+# to main never cancels the publication of the previous one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -147,3 +150,18 @@ jobs:
         run: |
           cp include/settings.example.h include/settings.h
           pio run
+
+  smoke-test:
+    name: Production images smoke test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - run: docker/smoke_test.sh

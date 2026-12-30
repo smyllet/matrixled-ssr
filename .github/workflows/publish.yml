@@ -1,0 +1,228 @@
+name: Publish
+
+# Publishes the webapp and renderer images of the calling commit on GHCR, once
+# the caller has run the CI (ADR-0033):
+#   build       both images, pushed by digest: no tag points to them yet
+#   smoke-test  those digests, on native amd64 and arm64 runners
+#   tag         sha-<short sha> and main, or X.Y.Z and its floating tags
+# The caller grants contents: read and packages: write.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Released version, X.Y.Z or X.Y.Z-pre. Empty for a commit of main
+        type: string
+        default: ''
+    outputs:
+      floating-tags:
+        description: Floating tags set on the images, space-separated
+        value: ${{ jobs.tag.outputs.floating-tags }}
+
+permissions: {}
+
+env:
+  WEBAPP: ghcr.io/smyllet/matrixled-ssr/webapp
+  RENDERER: ghcr.io/smyllet/matrixled-ssr/renderer
+
+jobs:
+  build:
+    name: Push the images by digest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      revision: ${{ steps.version.outputs.revision }}
+      # The tag that never moves: sha-<short sha>, or X.Y.Z.
+      fixed-tag: ${{ steps.version.outputs.fixed-tag }}
+      webapp: ${{ steps.published.outputs.webapp || steps.webapp.outputs.digest }}
+      renderer: ${{ steps.published.outputs.renderer || steps.renderer.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: version
+        name: Version and labels
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          revision="$(git rev-parse HEAD)"
+          fixed="${VERSION:-sha-${revision::7}}"
+          {
+            echo "revision=$revision"
+            echo "fixed-tag=$fixed"
+            echo "labels<<END"
+            echo "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            echo "org.opencontainers.image.version=$fixed"
+            echo "org.opencontainers.image.revision=$revision"
+            echo "org.opencontainers.image.licenses=MIT"
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A fixed tag never changes. A run that failed between the two images
+      # leaves one of them tagged: that one is kept, the other is built.
+      - id: published
+        name: Images already published
+        env:
+          FIXED_TAG: ${{ steps.version.outputs.fixed-tag }}
+          REVISION: ${{ steps.version.outputs.revision }}
+        run: |
+          webapp="$(.github/scripts/published_digest.sh "$WEBAPP:$FIXED_TAG" "$REVISION")"
+          renderer="$(.github/scripts/published_digest.sh "$RENDERER:$FIXED_TAG" "$REVISION")"
+          echo "webapp=$webapp" >> "$GITHUB_OUTPUT"
+          echo "renderer=$renderer" >> "$GITHUB_OUTPUT"
+          echo "$FIXED_TAG: webapp ${webapp:-to build}, renderer ${renderer:-to build}"
+
+      # No QEMU: both Dockerfiles cross-build. No cache either: nothing written
+      # by an earlier job can end up in a published image.
+      - id: webapp
+        if: steps.published.outputs.webapp == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: webapp
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.WEBAPP }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=MatrixLED webapp
+            ${{ steps.version.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+
+      - id: renderer
+        if: steps.published.outputs.renderer == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: renderer
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.RENDERER }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=MatrixLED renderer
+            ${{ steps.version.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+
+  smoke-test:
+    name: Smoke test (${{ matrix.arch }})
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The script takes a version: the tag it gets only exists on this runner.
+      - name: Pull the digests
+        env:
+          ARCH: ${{ matrix.arch }}
+          WEBAPP_DIGEST: ${{ needs.build.outputs.webapp }}
+          RENDERER_DIGEST: ${{ needs.build.outputs.renderer }}
+        run: |
+          for ref in "$WEBAPP@$WEBAPP_DIGEST" "$RENDERER@$RENDERER_DIGEST"; do
+            docker pull --quiet "$ref"
+            docker tag "$ref" "${ref%@*}:tested"
+            arch="$(docker image inspect --format '{{.Architecture}}' "$ref")"
+            if [ "$arch" != "$ARCH" ]; then
+              echo "::error::$ref is $arch, not $ARCH"
+              exit 1
+            fi
+          done
+
+      - run: docker/smoke_test.sh tested
+
+  tag:
+    name: Tag the images
+    needs: [build, smoke-test]
+    runs-on: ubuntu-latest
+    # One job at a time moves main, or latest and the other floating tags.
+    concurrency:
+      group: publish-${{ inputs.version == '' && 'main' || 'release' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      floating-tags: ${{ steps.floating.outputs.tags }}
+    steps:
+      # Every git tag and the current head of main, read now and not when the run
+      # started: re-running an old job cannot move a floating tag back.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: floating
+        name: Floating tags
+        env:
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ needs.build.outputs.revision }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            tags="$(.github/scripts/floating_tags.sh "$VERSION")"
+          elif [ "$(git rev-parse origin/main)" = "$REVISION" ]; then
+            tags=main
+          else
+            tags=""
+            echo "::notice::main has moved on: its tag is left to a newer commit"
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "Floating tags: ${tags:-none}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The fixed tag goes on both images before any floating one moves.
+      - name: Set the tags on the tested digests
+        env:
+          FIXED_TAG: ${{ needs.build.outputs.fixed-tag }}
+          FLOATING_TAGS: ${{ steps.floating.outputs.tags }}
+          REVISION: ${{ needs.build.outputs.revision }}
+          WEBAPP_DIGEST: ${{ needs.build.outputs.webapp }}
+          RENDERER_DIGEST: ${{ needs.build.outputs.renderer }}
+        run: |
+          refs=("$WEBAPP@$WEBAPP_DIGEST" "$RENDERER@$RENDERER_DIGEST")
+          for ref in "${refs[@]}"; do
+            published="$(.github/scripts/published_digest.sh "${ref%@*}:$FIXED_TAG" "$REVISION")"
+            if [ -n "$published" ] && [ "$published" != "${ref#*@}" ]; then
+              echo "::error::${ref%@*}:$FIXED_TAG is already published as $published"
+              exit 1
+            fi
+          done
+          for tag in $FIXED_TAG $FLOATING_TAGS; do
+            for ref in "${refs[@]}"; do
+              docker buildx imagetools create --tag "${ref%@*}:$tag" "$ref"
+            done
+          done
