@@ -5,6 +5,7 @@
 #include <NetworkClientSecure.h>
 #include <device_core/body.h>
 #include <device_core/bootstrap.h>
+#include <lwip/sockets.h>
 
 #include <algorithm>
 #include <memory>
@@ -16,6 +17,14 @@ constexpr uint32_t kHandshakeTimeoutS = 10;
 constexpr uint16_t kSilenceTimeoutMs = 5000;
 constexpr device_core::BodyLimits kBodyLimits = {device_core::kMaxBootstrapBodySize,
                                                  kSilenceTimeoutMs, 10000};
+
+// Over http://, connected() stays true once the server has closed properly: only an empty
+// read of the socket tells.
+bool canStillReceive(NetworkClient &client) {
+  if (!client.connected()) return false;
+  uint8_t next;
+  return recv(client.fd(), &next, 1, MSG_DONTWAIT | MSG_PEEK) != 0;
+}
 
 // Returns false when the body is too large, too slow or cut. HTTPClient cannot read it: its
 // own loop never ends when the server goes silent without closing.
@@ -31,7 +40,7 @@ bool readBody(NetworkClient &client, int announcedSize, std::string &out) {
             : 0;
     const size_t size = received > 0 ? received : 0;
     // What has arrived may be followed by more, even once the server has closed.
-    reader.update(buffer, size, size > 0 || client.connected(), millis());
+    reader.update(buffer, size, size > 0 || canStillReceive(client), millis());
     if (size == 0) delay(1);
   }
   out = reader.body();
