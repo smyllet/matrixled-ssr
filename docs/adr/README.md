@@ -47,3 +47,4 @@ rouvre en refaisant toute l'analyse.
 | [0026](0026-registre-complet-a-chaque-changement.md) | Le registre complet envoyé au renderer à chaque changement, sans version ni différentiel | Accepté |
 | [0027](0027-contact-et-etat-local-du-renderer.md) | Ce qui compte comme un contact, et où le renderer garde son état | Accepté |
 | [0028](0028-verification-tls-du-firmware.md) | Le firmware vérifie TLS avec les autorités de Mozilla, sans repli sur `ws://` | Accepté |
+| [0029](0029-un-refus-du-renderer-rappelle-le-bootstrap.md) | Un refus du renderer rappelle le bootstrap au lieu d'arrêter le device | Accepté |

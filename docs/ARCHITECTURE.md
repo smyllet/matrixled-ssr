@@ -68,7 +68,7 @@ et sensible à la milliseconde. Ils n'ont ni le même transport, ni le même for
 |---|--------|-----------|--------|---------|---------------|
 | 1 | Renderer → Device | WebSocket | **Binaire** | 1 à 60 FPS, 30 par défaut | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md) |
 | 2 | Renderer ↔ Adonis | WSS sortant | JSON versionné | Événementiel | [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md) |
-| 3 | Device → Adonis | HTTP | JSON | Une fois au boot | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap) |
+| 3 | Device → Adonis | HTTP | JSON | Au démarrage, puis si le renderer refuse le device ou reste introuvable | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap) |
 | 4 | Adonis → Navigateur | SSE | JSON versionné | Événementiel | [PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md) |
 
 Le JSON du protocole 2 n'est pas une entorse au principe « binaire uniquement » : ce principe ne s'applique qu'au
@@ -103,8 +103,12 @@ Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre s
 
 **Si la plateforme ne répond pas à l'étape 2**, le device repart sur sa réponse en cache. Sans ce cache, une panne
 de la plateforme empêcherait tout redémarrage, ce qui contredirait l'autonomie promise par
-[ADR-0008](adr/0008-renderer-autonome.md). Un token refusé, lui, arrête le device : chaque cas est dans
-[PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap).
+[ADR-0008](adr/0008-renderer-autonome.md). Un token refusé par la plateforme, lui, arrête le device : chaque
+cas est dans [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap).
+
+**Le device reprend à l'étape 2, sans redémarrer**, quand son renderer le refuse ou après cinq tentatives échouées
+d'affilée. Il retrouve ainsi son renderer après une réassignation ou un changement d'adresse
+([ADR-0029](adr/0029-un-refus-du-renderer-rappelle-le-bootstrap.md)).
 
 ## Frontière de confiance
 
