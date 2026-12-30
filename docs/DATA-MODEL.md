@@ -147,9 +147,9 @@ Une ligne de texte, fixe ou défilante. Deux lignes sont deux nœuds.
 | Champ | Type | Description |
 |-------|------|-------------|
 | `type` | `"text"` | |
-| `text` | string | 1 à 500 caractères. Caractères de contrôle et sauts de ligne refusés. Enregistré en forme Unicode NFC, pour qu'un « é » écrit en deux points de code trouve son glyphe |
+| `text` | string | 1 à 500 points de code Unicode. Caractères de contrôle et sauts de ligne refusés. Enregistré en forme NFC, pour qu'un « é » écrit en deux points de code trouve son glyphe, et sans les espaces de début et de fin, que l'API retire de toute chaîne |
 | `x` / `y` | integer | Coin haut gauche du texte, en pixels de la scène depuis son coin haut gauche. De -65 536 à 65 536 |
-| `color` | string | `#rrggbb` |
+| `color` | string | `#rrggbb`, en majuscules ou en minuscules |
 | `size` | enum, facultatif | `small` (caractères de 5×8), `medium` (6×13) ou `large` (10×20). Absent, il vaut `medium` |
 | `scroll` | objet, facultatif | Absent, le texte est fixe |
 | `scroll.direction` | enum | `left` ou `right`, le sens dans lequel le texte se déplace |
