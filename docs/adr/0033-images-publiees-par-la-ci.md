@@ -21,8 +21,11 @@ digests précis sur une machine amd64 et une arm64, puis les tags sont posés.
 | Tag git `vX.Y.Z` sur un commit de `main` | `X.Y.Z` | `X.Y`, `X` (sauf la majeure 0), `latest` |
 | Tag git `vX.Y.Z-rc.1` | `X.Y.Z-rc.1` | aucun |
 
-**Un tag fixe n'est ni reconstruit ni déplacé. Un tag mobile ne recule jamais** : un correctif `1.0.1` publié après `1.1.0`
-prend `1.0`, mais ni `1` ni `latest`.
+**Un tag fixe n'est ni reconstruit ni déplacé. Un tag mobile ne recule jamais** : si la publication de `1.0.1` aboutit après
+celle de `1.1.0`, elle prend `1.0`, mais ni `1` ni `latest`.
+
+**Il n'y a pas de branche de maintenance.** Une release part toujours de `main` : un correctif s'obtient en prenant la version
+suivante, pas en corrigeant une ancienne.
 
 **Le tag git est la seule source de la version.** Aucun `package.json` ne la répète.
 
