@@ -102,12 +102,16 @@ func run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	saving, stopSaving := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSaving()
 	saved := make(chan struct{})
+	var superseded atomic.Bool
 	go func() {
 		defer close(saved)
-		keepSaved(saving, file, devices, changed, log)
+		keepSaved(saving, file, devices, changed, &superseded, log)
 	}()
 	running.Go(func() {
 		err := platform.Run(ctx)
+		if refused, ok := errors.AsType[*control.Refused](err); ok && refused.Superseded {
+			superseded.Store(true)
+		}
 		switch {
 		case err == nil:
 		case hasRegistry.Load():

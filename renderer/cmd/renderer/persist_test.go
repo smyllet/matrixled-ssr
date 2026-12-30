@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -31,6 +32,17 @@ func (b *logBuffer) waitFor(t *testing.T, text string) {
 			t.Fatalf("no %q in the logs: %s", text, b)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func waitForFile(t *testing.T, path string) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		} else if time.Now().After(deadline) {
+			t.Fatal("the registry is not saved before the end")
+		}
 	}
 }
 
@@ -71,6 +83,13 @@ func expectRefused(t *testing.T, data []byte) {
 // syncingPlatform sends the shared example to each renderer.
 func syncingPlatform(t *testing.T) *httptest.Server {
 	t.Helper()
+	return platformSyncingThen(t, func(conn *websocket.Conn) {
+		conn.Read(context.Background()) // Until the renderer leaves.
+	})
+}
+
+func platformSyncingThen(t *testing.T, then func(*websocket.Conn)) *httptest.Server {
+	t.Helper()
 	sync, err := os.ReadFile(filepath.Join("..", "..", "..", "protocol", "control", "sync_full.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +102,7 @@ func syncingPlatform(t *testing.T) *httptest.Server {
 		defer conn.CloseNow()
 		conn.Read(context.Background())
 		conn.Write(context.Background(), websocket.MessageText, sync)
-		conn.Read(context.Background()) // Until the renderer leaves.
+		then(conn)
 	}))
 }
 
@@ -96,14 +115,7 @@ func TestRestart(t *testing.T) {
 
 	result, stop, logs := startRenderer(t, platform.URL, path)
 	logs.waitFor(t, "registry applied")
-	// Saved at once: a crash must not lose it.
-	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-		if _, err := os.Stat(path); err == nil {
-			break
-		} else if time.Now().After(deadline) {
-			t.Fatal("the registry is not saved before the end")
-		}
-	}
+	waitForFile(t, path) // Saved at once: a crash must not lose it.
 	stop()
 	if err := waitFor(t, "end of the renderer", result); err != nil {
 		t.Fatal(err)
@@ -214,7 +226,7 @@ func TestKeepSaved(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		go keepSaved(ctx, file, devices, nil, log)
+		go keepSaved(ctx, file, devices, nil, new(atomic.Bool), log)
 		time.Sleep(saveInterval + time.Second)
 		if _, err := os.Stat(file.Path); err == nil {
 			t.Error("saved without a registry")
@@ -230,6 +242,33 @@ func TestKeepSaved(t *testing.T) {
 		devices.Contact()
 		cancel()
 		expectContact(0)
+	})
+}
+
+func TestSuperseded(t *testing.T) {
+	t.Run("a superseded renderer leaves the state file to the one that took over", func(t *testing.T) {
+		supersede := make(chan struct{})
+		platform := platformSyncingThen(t, func(conn *websocket.Conn) {
+			<-supersede
+			conn.Close(4001, "superseded")
+		})
+		defer platform.Close()
+		path := newStatePath(t)
+		result, stop, logs := startRenderer(t, platform.URL, path)
+		waitForFile(t, path)
+		const newer = "saved by the new instance"
+		if err := os.WriteFile(path, []byte(newer), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		close(supersede)
+		logs.waitFor(t, "serving the last registry")
+		stop()
+		if err := waitFor(t, "end of the renderer", result); err != nil {
+			t.Error(err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != newer {
+			t.Errorf("file = %.100s, %v", data, err)
+		}
 	})
 }
 

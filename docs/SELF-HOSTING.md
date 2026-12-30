@@ -134,7 +134,8 @@ configuration de l'utilisateur, `~/.config` sous Linux.
   partager, ni le joindre à un rapport de bug.
 - **Dans un conteneur, monter le dossier** sur un volume, pas le fichier seul : il est remplacé par renommage. Sans volume,
   recréer le conteneur pendant une panne éteint les dalles.
-- Un fichier par renderer : deux renderers qui partagent le même s'écrasent l'un l'autre.
+- Un fichier par renderer : deux renderers qui partagent le même s'écrasent l'un l'autre. Deux instances du même renderer
+  peuvent le partager le temps d'une mise à jour : celle qui est remplacée cesse d'y écrire.
 - Le supprimer est sans danger quand la plateforme répond : il est réécrit au registre suivant.
 
 ## Le renderer par défaut est multi-tenant

@@ -72,6 +72,8 @@ Le dernier registre et la date du dernier contact sont écrits dans `RENDERER_ST
 - Le fichier porte la date de son écriture, pour reconnaître une horloge système qui a reculé. Une horloge avancée à tort
   peut faire expirer un bail trop tôt, jusqu'au prochain contact.
 - Le temps pendant lequel la machine est en veille n'est pas compté sous Linux.
+- Un renderer remplacé par une connexion plus récente (`4001`) ne l'écrit plus : l'instance qui a pris le relais, lors d'une
+  mise à jour par exemple, peut utiliser le même.
 - S'il ne peut pas être écrit, le service continue : `state not saved` dans le journal, et un nouvel essai 5 minutes plus
   tard au plus.
 
