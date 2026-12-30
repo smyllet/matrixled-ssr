@@ -45,7 +45,11 @@ const (
 )
 
 // Refused is a final answer of the platform.
-type Refused struct{ Cause string }
+type Refused struct {
+	Cause string
+	// Superseded tells that another instance of the same renderer took over.
+	Superseded bool
+}
 
 func (r *Refused) Error() string { return "refused by the platform: " + r.Cause }
 
@@ -73,16 +77,17 @@ type Client struct {
 }
 
 // Run connects, and connects again, until ctx is done or the platform refuses for
-// good. It returns nil in the first case, a *Refused in the second.
+// good. It returns nil in the first case, a *Refused in the second, even when ctx is
+// done at the same time.
 func (c *Client) Run(ctx context.Context) error {
 	attempt := 0
 	for {
 		err := c.connect(ctx, func() { attempt = 0 })
-		if ctx.Err() != nil {
-			return nil
-		}
 		if refused, ok := errors.AsType[*Refused](err); ok {
 			return refused
+		}
+		if ctx.Err() != nil {
+			return nil
 		}
 		delay := retryDelay(attempt, rand.Float64())
 		attempt++
@@ -184,7 +189,7 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 		},
 	})
 	if err != nil && response != nil && response.StatusCode == http.StatusUnauthorized {
-		return nil, &Refused{"the token is unknown (HTTP 401)"}
+		return nil, &Refused{Cause: "the token is unknown (HTTP 401)"}
 	}
 	return conn, err
 }
@@ -260,5 +265,8 @@ func readError(ctx context.Context, err error) error {
 	if closed.Reason != "" {
 		cause += ": " + closed.Reason
 	}
-	return &Refused{fmt.Sprintf("%s (close code %d)", cause, closed.Code)}
+	return &Refused{
+		Cause:      fmt.Sprintf("%s (close code %d)", cause, closed.Code),
+		Superseded: closed.Code == closeSuperseded,
+	}
 }

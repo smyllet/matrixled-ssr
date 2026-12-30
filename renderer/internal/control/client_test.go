@@ -353,11 +353,15 @@ func TestReconnection(t *testing.T) {
 }
 
 func TestFinalRefusals(t *testing.T) {
-	expect := func(t *testing.T, h *harness, cause string) {
+	expect := func(t *testing.T, h *harness, cause string, superseded bool) {
 		t.Helper()
 		err := <-h.result
-		if _, ok := errors.AsType[*Refused](err); !ok || !strings.Contains(err.Error(), cause) {
+		refused, ok := errors.AsType[*Refused](err)
+		if !ok || !strings.Contains(err.Error(), cause) {
 			t.Fatalf("error = %v, want a refusal naming %q", err, cause)
+		}
+		if refused.Superseded != superseded {
+			t.Errorf("superseded = %t", refused.Superseded)
 		}
 		time.Sleep(time.Hour)
 		if len(h.dials) != 1 {
@@ -368,17 +372,33 @@ func TestFinalRefusals(t *testing.T) {
 	t.Run("89-7 HTTP 401 stops the attempts", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			h := startHandler(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
-			expect(t, h, "401")
+			expect(t, h, "401", false)
 		})
 	})
 	for _, code := range []websocket.StatusCode{4000, 4001, 4003} {
 		t.Run(fmt.Sprintf("89-7 close code %d stops the attempts", code), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				h := start(t, func(conn *websocket.Conn, _ []byte) { conn.Close(code, "the reason given") })
-				expect(t, h, fmt.Sprintf("the reason given (close code %d)", code))
+				expect(t, h, fmt.Sprintf("the reason given (close code %d)", code), code == 4001)
 			})
 		})
 	}
+}
+
+func TestSupersededWhileStopping(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stopping := make(chan struct{})
+		h := start(t, func(conn *websocket.Conn, _ []byte) {
+			<-stopping
+			conn.Close(4001, "superseded")
+		})
+		synctest.Wait()
+		h.stop()
+		close(stopping)
+		if refused, ok := errors.AsType[*Refused](<-h.result); !ok || !refused.Superseded {
+			t.Errorf("refusal = %+v, want superseded", refused)
+		}
+	})
 }
 
 func TestRedirectsAreNotFollowed(t *testing.T) {

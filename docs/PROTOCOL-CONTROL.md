@@ -338,7 +338,8 @@ expirerait sinon en boucle, plateforme joignable.
 
 **L'horodatage survit au redémarrage**, avec le registre. Le renderer l'enregistre à chaque registre appliqué, à son arrêt,
 et régulièrement entre les deux, avec quelques minutes de retard au plus. Sinon, un renderer resté des jours sans recevoir de
-registre redémarrerait avec des baux déjà expirés. Ce retard ne peut que raccourcir un bail.
+registre redémarrerait avec des baux déjà expirés. Ce retard ne peut que raccourcir un bail. Après un `4001`, il n'enregistre
+plus rien : la connexion qui l'a remplacé peut venir d'une instance qui partage son fichier, et dont l'état est plus récent.
 
 **En fonctionnement, la durée se mesure sur une horloge monotone**, que le réglage de l'heure n'affecte pas. L'horloge
 système ne sert qu'à compter le temps passé arrêté. Un redémarrage n'allonge donc pas un bail, sauf si elle a reculé : en

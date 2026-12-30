@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/smyllet/matrixled-ssr/renderer/internal/device"
@@ -34,8 +35,9 @@ func restore(file state.File, devices *device.Server, log *slog.Logger) bool {
 }
 
 // keepSaved saves the state after each registry, at regular intervals, and when
-// ctx is done.
-func keepSaved(ctx context.Context, file state.File, devices *device.Server, changed <-chan struct{}, log *slog.Logger) {
+// ctx is done. It gives up once superseded: the instance that took over may use the
+// same file, and what it saved is newer.
+func keepSaved(ctx context.Context, file state.File, devices *device.Server, changed <-chan struct{}, superseded *atomic.Bool, log *slog.Logger) {
 	ticker := time.NewTicker(saveInterval)
 	defer ticker.Stop()
 	for {
@@ -43,6 +45,9 @@ func keepSaved(ctx context.Context, file state.File, devices *device.Server, cha
 		case <-ctx.Done():
 		case <-changed:
 		case <-ticker.C:
+		}
+		if superseded.Load() {
+			return
 		}
 		// Read before the state: what is applied during a save is saved by the next one.
 		stopping := ctx.Err() != nil
