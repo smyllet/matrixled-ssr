@@ -99,6 +99,13 @@ pnpm dev
 - API : http://localhost:3333
 - Dashboard : http://localhost:3000
 
+L'inscription est ouverte en développement et fermée en production, sauf si `SIGNUP_ENABLED` dit le contraire. Dans tous
+les cas, une commande crée un compte, en demandant le mot de passe :
+
+```bash
+cd webapp/apps/backend && node ace user:create   # depuis le build de production : node ace.js user:create
+```
+
 Pour ouvrir le dashboard au réseau local, `pnpm dev:lan` : Nuxt affiche l'adresse à utiliser. L'API reste sur `localhost`,
 le dashboard la relaie.
 

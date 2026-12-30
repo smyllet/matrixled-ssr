@@ -145,7 +145,8 @@ Your API will be running at `http://localhost:3333`
 
 ### Available Endpoints
 
-- `POST /api/v1/auth/signup` - Create a new account
+- `GET /api/v1/auth/signup` - Tell whether sign-up is open
+- `POST /api/v1/auth/signup` - Create a new account (403 `E_SIGNUP_CLOSED` when sign-up is closed)
 - `POST /api/v1/auth/login` - Login and get access token
 - `POST /api/v1/auth/logout` - Logout (requires authentication)
 - `GET /api/v1/account/profile` - Get current user profile (requires authentication)

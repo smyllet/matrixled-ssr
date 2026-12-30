@@ -1,6 +1,7 @@
 import Renderer from '#models/renderer'
 import User from '#models/user'
 import { TokenService } from '#services/token_service'
+import config from '@adonisjs/core/services/config'
 
 let sequence = 0
 
@@ -39,4 +40,14 @@ export async function platformRenderer() {
     tokenPrefix: credential.prefix,
     tokenHash: credential.hash,
   })
+}
+
+/**
+ * Closes sign-up and returns the function that restores it.
+ */
+export function closeSignup() {
+  const enabled = config.get<boolean>('signup.enabled')
+  config.set('signup.enabled', false)
+
+  return () => config.set('signup.enabled', enabled)
 }

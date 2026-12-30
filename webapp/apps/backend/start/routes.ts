@@ -19,6 +19,7 @@ router
   .group(() => {
     router
       .group(() => {
+        router.get('signup', [controllers.NewAccount, 'show'])
         router.post('signup', [controllers.NewAccount, 'store'])
         router.post('login', [controllers.Session, 'store'])
       })

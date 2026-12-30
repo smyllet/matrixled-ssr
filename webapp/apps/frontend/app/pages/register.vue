@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Route } from '@tuyau/core/types'
-import { AlertCircleIcon, CheckCircle2Icon } from '@lucide/vue'
+import { AlertCircleIcon, CheckCircle2Icon, LockIcon } from '@lucide/vue'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 
@@ -13,6 +13,8 @@ const { $api } = useNuxtApp()
 
 let createdAccount = ref<Route.Response<'auth.new_account.store'>['data'] | null>(null)
 let registerError = ref<string | null>(null)
+
+const { data: signupOpen } = useSignupOpen()
 
 const formSchema = computed(() =>
   toTypedSchema(
@@ -44,7 +46,9 @@ const onSubmit = form.handleSubmit(async (values) => {
     .safe()
 
   if (error) {
-    if (
+    if (errorCode(error) === 'E_SIGNUP_CLOSED') {
+      signupOpen.value = false
+    } else if (
       error.isStatus(422) &&
       error.response.errors.find((e) => e.field === 'email' && e.rule === 'database.unique')
     ) {
@@ -87,7 +91,16 @@ const onSubmit = form.handleSubmit(async (values) => {
         </UiAlertDescription>
       </UiAlert>
 
-      <form class="space-y-4" @submit="onSubmit">
+      <UiAlert v-if="signupOpen === false">
+        <LockIcon />
+        <UiAlertTitle>{{ t('pages.register.closed.title') }}</UiAlertTitle>
+        <UiAlertDescription>
+          {{ t('pages.register.closed.description') }}
+        </UiAlertDescription>
+      </UiAlert>
+
+      <!-- Also shown when the platform could not say: it then decides on submit. -->
+      <form v-else-if="signupOpen !== undefined" class="space-y-4" @submit="onSubmit">
         <UiFormField v-slot="{ componentField }" name="fullName">
           <UiFormItem>
             <UiFormLabel>{{ t('pages.register.fields.fullName') }}</UiFormLabel>

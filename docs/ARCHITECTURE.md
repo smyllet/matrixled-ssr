@@ -150,6 +150,13 @@ expire faute de contact avec la plateforme ([ADR-0015](adr/0015-bail-de-session-
 défini quand le renderer est hors ligne. La fenêtre d'exposition est donc finie, et sa durée se règle par dalle.
 Voir [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md).
 
+### Création de comptes
+
+L'inscription est publique : quiconque connaît l'adresse de la plateforme pourrait créer un compte. Elle est donc
+**fermée par défaut en production**, et `SIGNUP_ENABLED` la rouvre. Fermée, l'API refuse avec `E_SIGNUP_CLOSED`, et les
+comptes se créent sur le serveur avec `node ace user:create`. Voir
+[ADR-0030](adr/0030-inscription-fermee-en-production.md).
+
 ## Resynchronisation
 
 Quand un renderer redémarre ou que sa connexion de contrôle est rompue, son état peut avoir divergé.

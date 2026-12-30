@@ -26,7 +26,8 @@
     "dev": {
       "cache": false,
       "passThroughEnv": [
-        "NUXT_HOST"
+        "NUXT_HOST",
+        "SIGNUP_ENABLED"
       ],
       "persistent": true
     },

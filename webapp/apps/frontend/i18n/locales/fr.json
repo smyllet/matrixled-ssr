@@ -17,6 +17,10 @@
       },
       "success": "Compte créé avec succès",
       "successDescription": "Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter avec votre adresse email {email}.",
+      "closed": {
+        "title": "L'inscription est fermée",
+        "description": "Cette plateforme n'accepte pas de nouveaux comptes. Si vous en avez déjà un, connectez-vous."
+      },
       "alreadyHaveAccount": "Vous avez déjà un compte ? Connectez-vous",
       "failure": {
         "title": "Échec de l'inscription",
