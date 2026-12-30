@@ -4,6 +4,7 @@ import type { routes } from './index.ts'
 export interface ApiDefinition {
   auth: {
     newAccount: {
+      show: typeof routes['auth.new_account.show']
       store: typeof routes['auth.new_account.store']
     }
     session: {

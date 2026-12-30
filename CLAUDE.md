@@ -82,6 +82,7 @@ From `webapp/apps/backend`, everything goes through `node ace`:
 node ace serve --hmr
 node ace migration:run
 node ace generate:key
+node ace user:create                       # prompts for an account; works even when sign-up is closed
 
 node ace test                              # both suites
 node ace test unit                         # one suite: unit | functional
