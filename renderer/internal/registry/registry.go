@@ -4,10 +4,12 @@
 package registry
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"time"
 )
 
 const (
@@ -36,6 +38,9 @@ type Device struct {
 	Brightness  uint8
 	MaxFPS      int    // 0 when the emission is not capped.
 	SceneID     string // Empty when no scene is assigned.
+	// OfflineGrace is how long the device may be served without any contact with
+	// the platform, 0 when there is no limit.
+	OfflineGrace time.Duration
 }
 
 // Registry is a complete and consistent set. It is never modified once decoded.
@@ -43,6 +48,7 @@ type Registry struct {
 	devices  map[string]Device
 	byPrefix map[string]string
 	scenes   map[string]Scene
+	payload  json.RawMessage
 }
 
 type scenePayload struct {
@@ -63,6 +69,8 @@ type devicePayload struct {
 	Brightness  *uint8  `json:"brightness"`
 	MaxFPS      *int    `json:"max_fps"`
 	SceneID     *string `json:"scene_id"`
+	// Raw, to tell null from a missing field.
+	OfflineGrace json.RawMessage `json:"offline_grace"`
 }
 
 // Decode reads the payload of a sync.full. Anything invalid rejects the whole
@@ -84,6 +92,7 @@ func Decode(payload []byte) (*Registry, error) {
 		devices:  make(map[string]Device, len(*content.Devices)),
 		byPrefix: make(map[string]string, len(*content.Devices)),
 		scenes:   make(map[string]Scene, len(*content.Scenes)),
+		payload:  bytes.Clone(payload),
 	}
 	for i, p := range *content.Scenes {
 		if err := r.addScene(p); err != nil {
@@ -145,6 +154,10 @@ func (r *Registry) addDevice(p devicePayload) error {
 		}
 		device.MaxFPS = *p.MaxFPS
 	}
+	var err error
+	if device.OfflineGrace, err = decodeGrace(p.OfflineGrace); err != nil {
+		return err
+	}
 	if p.SceneID != nil {
 		if _, exists := r.scenes[*p.SceneID]; !exists {
 			return fmt.Errorf("scene %q is missing from the message", *p.SceneID)
@@ -154,6 +167,24 @@ func (r *Registry) addDevice(p devicePayload) error {
 	r.devices[p.ID] = device
 	r.byPrefix[p.TokenPrefix] = p.ID
 	return nil
+}
+
+func decodeGrace(field json.RawMessage) (time.Duration, error) {
+	// Read as null, a missing field would lift the limit.
+	if field == nil {
+		return 0, errors.New("offline_grace is required")
+	}
+	var seconds *int32
+	if err := json.Unmarshal(field, &seconds); err != nil {
+		return 0, fmt.Errorf("offline_grace: %w", err)
+	}
+	if seconds == nil {
+		return 0, nil
+	}
+	if *seconds < 1 {
+		return 0, fmt.Errorf("offline_grace = %d, want at least 1", *seconds)
+	}
+	return time.Duration(*seconds) * time.Second, nil
 }
 
 func checkGeometry(width, height int) error {
@@ -172,6 +203,10 @@ func checkFPS(field string, fps int) error {
 	}
 	return nil
 }
+
+// MarshalJSON returns the payload the registry was decoded from, including what
+// this version does not use.
+func (r *Registry) MarshalJSON() ([]byte, error) { return r.payload, nil }
 
 // Devices returns the devices by identifier. It must not be modified.
 func (r *Registry) Devices() map[string]Device { return r.devices }

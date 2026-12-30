@@ -31,6 +31,7 @@ const (
 	CodeUnsupportedVersion = 0x06
 	CodeReplaced           = 0x08
 	CodeRevoked            = 0x09
+	CodeLeaseExpired       = 0x0A
 )
 
 // Reject is the reason why a message was not decoded. The values are shared by

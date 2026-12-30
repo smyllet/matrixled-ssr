@@ -2,6 +2,7 @@ package device
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/registry"
@@ -75,6 +76,9 @@ func (s *Server) register(verified registry.Device, hello protocol.DeviceHello) 
 	if !ok || !sameCredential(device, verified) {
 		return nil, errStale
 	}
+	if expired := s.checkLease(device); expired != nil {
+		return nil, *expired
+	}
 	if int(hello.Width) != device.Width || int(hello.Height) != device.Height {
 		return nil, refusal{protocol.CodeGeometryMismatch, fmt.Sprintf("declared %dx%d, expected %dx%d",
 			hello.Width, hello.Height, device.Width, device.Height)}
@@ -106,16 +110,17 @@ func (s *Server) end(old *session, reason refusal) {
 	old.signal()
 }
 
-// Apply replaces the registry, and brings each connection in line with it. What
-// did not change has no effect.
+// Apply replaces the registry by the one just received, which is a contact, and
+// brings each connection in line with it. What did not change has no effect.
 func (s *Server) Apply(next *registry.Registry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
 	previous := s.registry
 	s.registry = next
+	s.contact = time.Now()
+	if s.closed {
+		return // Kept for State: the next start must know of a revocation.
+	}
 	s.logRefusedScenes(previous, next)
 
 	for id, current := range s.sessions {

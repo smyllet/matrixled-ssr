@@ -11,9 +11,9 @@ Ce document spécifie le canal entre un **renderer** et **AdonisJS** : configura
 état dans l'autre.
 
 > **État actuel.** La [forme du canal](#forme-du-canal) (#26), l'enveloppe, `renderer.hello`, `sync.full` et le refus d'une
-> rotation sont implémentés des deux côtés (#89). `device.status`, `renderer.metrics` et la
-> [négociation de capacités](#négociation-de-capacités) ne le sont pas : les capacités déclarées sont enregistrées, sans
-> être comparées aux scènes assignées.
+> rotation sont implémentés des deux côtés (#89), l'enregistrement du registre et le [bail](#le-contact-et-le-bail) côté
+> renderer (#32). `device.status`, `renderer.metrics` et la [négociation de capacités](#négociation-de-capacités) ne le
+> sont pas : les capacités déclarées sont enregistrées, sans être comparées aux scènes assignées.
 
 ## Forme du canal
 
@@ -64,8 +64,9 @@ Codes de fermeture émis par Adonis :
 | `4003` | Credential révoqué : token renouvelé, ou renderer supprimé | ne pas reconnecter avec ce token, qui sera refusé |
 
 Un refus définitif — `401` au handshake, `4000`, `4001` ou `4003` — arrête les tentatives et se journalise avec sa cause.
-Le renderer continue de servir le registre qu'il détient. S'il n'en a jamais reçu, il n'a rien à servir et s'arrête en
-erreur : c'est une mauvaise configuration, à montrer au démarrage. Tout autre échec se réessaie avec le backoff.
+Le renderer continue de servir le registre qu'il détient, reçu ou relu de son disque, tant que les
+[baux](#le-contact-et-le-bail) courent. S'il n'en a aucun, il n'a rien à servir et s'arrête en erreur : c'est une
+mauvaise configuration, à montrer au démarrage. Tout autre échec se réessaie avec le backoff.
 
 ## Enveloppe
 
@@ -223,8 +224,8 @@ plupart du temps ([ADR-0019](adr/0019-cadence-portee-par-la-scene.md)). Le rende
 n'émet qu'une frame sur `n = ⌈target_fps / max_fps⌉` vers un device plafonné. Il calcule aussi la cadence effective
 transmise dans `CONFIG` : `target_fps / n`, arrondie à l'entier le plus proche et jamais inférieure à 1.
 
-`offline_grace` est la durée du [bail de session](#révocation-et-fenêtre-dexposition) en secondes, `null` pour un bail
-illimité.
+`offline_grace` est la durée du [bail de session](#révocation-et-fenêtre-dexposition) en secondes, au moins 1, `null` pour
+un bail illimité. Le champ est obligatoire : absent, il ne vaut pas `null`, et le registre est rejeté.
 
 `scene_id` vaut `null` pour un device sans scène assignée — écran noir, et une cadence de 1 dans `CONFIG`. Tout
 `scene_id` référencé par un device **doit** figurer dans `scenes` ; un message qui référence une scène absente est
@@ -254,6 +255,7 @@ Il compare le registre reçu au sien, device par device :
 | Géométrie modifiée | `ERROR 0x03`, fermeture : la géométrie se négocie à la connexion |
 | Luminosité ou cadence effective modifiée | nouveau `CONFIG`, sans reconnexion |
 | Scène assignée ou modifiée | l'image change, sans reconnexion |
+| `offline_grace` modifié | aucun : la nouvelle durée compte depuis le dernier contact |
 | Rien | rien |
 
 Une scène que plus aucun device ne référence est oubliée.
@@ -314,6 +316,36 @@ instantanée. Trois mécanismes bornent la fenêtre :
 Le déclencheur du point 2 est **l'absence de contact**, non la réception d'un message : une révocation ne
 peut pas traverser un canal coupé, et c'est précisément quand le canal est coupé qu'on ne peut plus rien
 révoquer.
+
+### Le contact et le bail
+
+**Un contact réussi** est l'un de ces deux événements :
+
+- un `sync.full` valide est appliqué ;
+- Adonis répond au ping WebSocket du renderer, envoyé toutes les 30 s, sur une connexion où le dernier `sync.full` reçu a
+  été appliqué.
+
+Une connexion ouverte ne suffit donc pas, ni un ping répondu après un `sync.full` rejeté : le renderer servirait
+indéfiniment un registre périmé, qui contient peut-être un device révoqué. Un refus (`401`, `4000`, `4001`, `4003`) n'est
+pas un contact non plus.
+
+**Un contact réarme tous les baux.** Le bail d'un device expire quand son `offline_grace` s'est écoulé depuis le dernier
+contact. Le renderer le vérifie chaque seconde pour les connexions établies, et à chaque authentification **après** le
+token : un client au token faux reçoit `0x04`, et n'apprend rien de l'état du renderer.
+
+Deux contacts pouvant être séparés de 50 s sur un lien sain, un bail de moins d'une minute dure **une minute** : il
+expirerait sinon en boucle, plateforme joignable.
+
+**L'horodatage survit au redémarrage**, avec le registre. Le renderer l'enregistre à chaque registre appliqué, à son arrêt,
+et régulièrement entre les deux, avec quelques minutes de retard au plus. Sinon, un renderer resté des jours sans recevoir de
+registre redémarrerait avec des baux déjà expirés. Ce retard ne peut que raccourcir un bail.
+
+**En fonctionnement, la durée se mesure sur une horloge monotone**, que le réglage de l'heure n'affecte pas. L'horloge
+système ne sert qu'à compter le temps passé arrêté. Un redémarrage n'allonge donc pas un bail, sauf si elle a reculé : en
+deçà du dernier enregistrement, le bail reprend où il en était à ce moment, et le temps passé arrêté n'est pas compté.
+
+La définition du contact et la durée minimale sont motivées dans
+l'[ADR-0027](adr/0027-contact-et-etat-local-du-renderer.md).
 
 Une révocation vraiment immédiate imposerait de déléguer la validation à Adonis, alternative écartée parce
 qu'elle éteindrait toutes les dalles en cas de panne de la plateforme.

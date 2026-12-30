@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/smyllet/matrixled-ssr/renderer/internal/control"
@@ -17,6 +19,7 @@ const (
 	platformURLEnv = "RENDERER_PLATFORM_URL"
 	tokenEnv       = "RENDERER_TOKEN"
 	endpointsEnv   = "RENDERER_ENDPOINTS"
+	stateFileEnv   = "RENDERER_STATE_FILE"
 
 	defaultListenAddr = "127.0.0.1:8889"
 
@@ -33,6 +36,7 @@ type config struct {
 	// endpoints is empty when the address to declare is the listening one, whose
 	// port is only known once it is open.
 	endpoints []string
+	stateFile string
 }
 
 // loadConfig never quotes the token in its errors, nor the platform URL, in which
@@ -61,6 +65,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 			return config{}, fmt.Errorf("%s is required when %s (%s) names no host devices can connect to: set it to ws://<address of this machine>:<port>/",
 				endpointsEnv, listenAddrEnv, c.listenAddr)
 		}
+	}
+	if c.stateFile = getenv(stateFileEnv); c.stateFile == "" {
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return config{}, fmt.Errorf("%s is required, no default location: %w", stateFileEnv, err)
+		}
+		c.stateFile = filepath.Join(dir, "matrixled-renderer", "state.json")
 	}
 	return c, nil
 }
