@@ -328,6 +328,7 @@ test.group('Scenes | text node', () => {
       { title: 'a missing type', node: without('type'), field: 'type' },
       { title: 'a missing text', node: without('text'), field: 'text' },
       { title: 'an empty text', node: { ...TEXT_NODE, text: '' }, field: 'text' },
+      { title: 'a blank text', node: { ...TEXT_NODE, text: ' \n ' }, field: 'text' },
       { title: 'a text too long', node: { ...TEXT_NODE, text: 'a'.repeat(501) }, field: 'text' },
       { title: 'a line feed', node: { ...TEXT_NODE, text: 'a\nb' }, field: 'text' },
       { title: 'a NUL', node: { ...TEXT_NODE, text: `a${codePoint(0)}b` }, field: 'text' },
@@ -424,6 +425,7 @@ test.group('Scenes | text node', () => {
         node: { ...TEXT_NODE, size: 'large', scroll: { direction: 'right', speed: 20 } },
       },
       { title: 'a node without its optional fields', node: TEXT_NODE },
+      { title: 'a color in capitals', node: { ...TEXT_NODE, color: '#FFB020' } },
       {
         title: 'the lowest values',
         node: {
@@ -478,6 +480,18 @@ test.group('Scenes | text node', () => {
       const stored = await Scene.findOrFail(sceneFrom(response.body()).id)
       assert.equal(stored.config.nodes[0]!.text, text.normalize('NFC'))
     }
+  })
+
+  test('trims the text, and drops the optional fields that are null', async ({
+    client,
+    assert,
+  }) => {
+    const { created } = await writeNodes(client, [
+      { ...TEXT_NODE, text: ` ${TEXT_NODE.text}\n`, size: null, scroll: null },
+    ])
+
+    created.assertStatus(201)
+    assert.deepEqual(sceneFrom(created.body()).config.nodes, [TEXT_NODE])
   })
 
   test('drops the fields it does not know', async ({ client, assert }) => {

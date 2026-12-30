@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -94,6 +95,7 @@ func (n *textNode) decode(data []byte) error {
 	if n.Size == nil {
 		n.Size = new("medium")
 	}
+	n.Color = strings.ToLower(n.Color)
 	return n.check()
 }
 

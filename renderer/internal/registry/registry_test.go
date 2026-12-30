@@ -122,7 +122,7 @@ func TestSceneConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The state file escapes the ampersand.
-		second, err := decode(t, `,"config": {"nodes":[{"y":2,"x":1,"color":"#ffffff","text":"a\u0026b","type":"text"}],"version":1}`)
+		second, err := decode(t, `,"config": {"nodes":[{"y":2,"x":1,"color":"#FFFFFF","size":null,"text":"a\u0026b","type":"text"}],"version":1}`)
 		if err != nil || first.Scene != second.Scene {
 			t.Errorf("%+v, %v, want %+v", second.Scene, err, first.Scene)
 		}
