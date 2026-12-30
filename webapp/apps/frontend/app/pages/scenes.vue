@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Trash } from 'lucide-vue-next'
+import { Pencil, Trash } from '@lucide/vue'
 
 definePageMeta({
   breadcrumb: [{ label: 'nav.platform' }, { label: 'nav.scenes', to: '/scenes' }],

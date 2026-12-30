@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SidebarProps } from '@/components/ui/sidebar'
 
-import { Layers, MonitorPlay, MonitorSmartphone, Server, Tv2 } from 'lucide-vue-next'
+import { Layers, MonitorPlay, MonitorSmartphone, Server, Tv2 } from '@lucide/vue'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
   collapsible: 'icon',

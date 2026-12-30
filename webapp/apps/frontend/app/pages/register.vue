@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Route } from '@tuyau/core/types'
-import { AlertCircleIcon, CheckCircle2Icon } from 'lucide-vue-next'
+import { AlertCircleIcon, CheckCircle2Icon } from '@lucide/vue'
 import { useForm } from 'vee-validate'
 import z from 'zod'
 

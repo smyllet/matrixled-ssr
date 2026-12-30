@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, Trash } from 'lucide-vue-next'
+import { KeyRound, Trash } from '@lucide/vue'
 
 definePageMeta({
   breadcrumb: [{ label: 'nav.platform' }, { label: 'nav.renderers', to: '/renderers' }],

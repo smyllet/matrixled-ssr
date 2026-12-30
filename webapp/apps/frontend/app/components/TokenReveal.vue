@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy } from 'lucide-vue-next'
+import { Check, Copy } from '@lucide/vue'
 
 /**
  * Shows a freshly issued credential — a renderer's or a device's — for the one
