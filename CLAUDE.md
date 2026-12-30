@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
 the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
 control plane, no `DELTA_FRAME` —, the simulator is a page that takes its address and token from local variables,
-and the firmware only displays `FULL_FRAME`, with its WiFi, renderer address and token compiled in.
+and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi, renderer address and token compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.

@@ -13,6 +13,7 @@ constexpr uint8_t kProtocolVersion = 1;
 constexpr uint8_t kTypeDeviceHello = 0x01;
 constexpr uint8_t kTypeConfig = 0x02;
 constexpr uint8_t kTypeFullFrame = 0x03;
+constexpr uint8_t kTypeDeltaFrame = 0x04;
 constexpr uint8_t kTypeError = 0x06;
 
 constexpr uint8_t kPanelTypeHub75 = 0x00;
@@ -57,6 +58,17 @@ struct FullFrame {
   const uint8_t *pixels;  // RGB888, row-major. A view on the received message.
 };
 
+struct DeltaEntry {
+  uint16_t index;  // y * width + x
+  uint8_t rgb[3];
+};
+
+struct DeltaFrame {
+  uint32_t sequence;
+  uint16_t count;
+  const uint8_t *entries;  // A view on the received message, read by deltaEntry().
+};
+
 struct ErrorMessage {
   uint8_t code;
   const char *text;  // UTF-8, not terminated. A view on the received message.
@@ -73,6 +85,14 @@ Reject decodeConfig(const uint8_t *data, size_t size, Config &out);
 // `width` and `height` are the geometry received in CONFIG.
 Reject decodeFullFrame(const uint8_t *data, size_t size, uint16_t width, uint16_t height,
                        FullFrame &out);
+
+// Checks every index against the geometry received in CONFIG: once accepted, no entry
+// points outside of the panel.
+Reject decodeDeltaFrame(const uint8_t *data, size_t size, uint16_t width, uint16_t height,
+                        DeltaFrame &out);
+
+// `position` is below `frame.count`.
+DeltaEntry deltaEntry(const DeltaFrame &frame, uint16_t position);
 
 Reject decodeError(const uint8_t *data, size_t size, ErrorMessage &out);
 

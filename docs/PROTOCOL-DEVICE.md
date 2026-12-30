@@ -252,6 +252,20 @@ Chaque entrée fait 5 octets :
 L'index sur 16 bits **plafonne une dalle à 65 536 pixels**, soit 256×256. Cette limite est structurelle : la
 dépasser impose une version 2 du protocole.
 
+Le device valide le message **en entier avant d'écrire le premier pixel** : une `DELTA_FRAME` refusée ne modifie rien.
+
+- **Taille** : elle doit correspondre à la formule, comme pour tout message.
+- **Index hors de la dalle** : si un seul `index` vaut `width × height` ou plus, avec la géométrie de `CONFIG`, tout le
+  message est refusé. C'est le contrôle de géométrie de ce message, qui ne porte ni largeur ni hauteur.
+- **Avant la première `FULL_FRAME` de la session** : le message est refusé, car l'image qu'il modifie est inconnue.
+  Celle d'une session précédente ne compte pas.
+- **Index répété** : accepté. Les entrées s'appliquent dans l'ordre du message, la dernière l'emporte. Le renderer n'a
+  pas de raison d'en émettre, et le détecter coûterait de la mémoire au device sans rien protéger.
+- **`count` nul** : accepté. L'image ne change pas, la frame compte et sa `sequence` est mémorisée. Le renderer n'en
+  émet pas ([arbitrage](#arbitrage-full--delta)).
+
+Après un refus, le device ferme la connexion : la reconnexion lui rend une `FULL_FRAME`.
+
 **Aucune frame ne porte la luminosité** : elle n'est transportée que par `CONFIG`, qui en est la seule source.
 La faire voyager aussi dans l'en-tête d'une frame imposerait une règle de précédence, et donc un défaut — une
 frame calculée avant un changement de luminosité écraserait le réglage frais en arrivant après lui. La
@@ -400,7 +414,9 @@ keep-alive : le redoubler au niveau applicatif n'apporterait rien
 Une implémentation conforme doit :
 
 - rejeter tout message dont la taille ne correspond pas à la formule de son type ;
-- rejeter toute frame dont la géométrie diffère de celle négociée dans `CONFIG` ;
+- rejeter toute frame dont la géométrie diffère de celle négociée dans `CONFIG`, et toute `DELTA_FRAME` dont un index
+  sort de cette géométrie ;
+- valider une `DELTA_FRAME` en entier avant de l'appliquer, et la refuser avant la première `FULL_FRAME` de la session ;
 - rejeter un `CONFIG` dont `target_fps` sort de 1 à 60, et un `ERROR` de code `0x00` ;
 - traiter `wifi_rssi` comme une valeur **signée** ;
 - lire toutes les valeurs multi-octets en **little-endian** ;
@@ -409,5 +425,5 @@ Une implémentation conforme doit :
 Le [simulateur](SIMULATOR.md) fait office d'implémentation de référence.
 
 Les implémentations partagent des vecteurs de test, dans [`protocol/vectors/`](../protocol/vectors/README.md)
-([ADR-0025](adr/0025-un-seul-depot.md)). Ils couvrent `DEVICE_HELLO`, `CONFIG`, `FULL_FRAME` et `ERROR`, rejets
-compris ; `DELTA_FRAME` et `STATUS_UPDATE` recevront les leurs avec leur premier codec.
+([ADR-0025](adr/0025-un-seul-depot.md)). Ils couvrent `DEVICE_HELLO`, `CONFIG`, `FULL_FRAME`,
+`DELTA_FRAME` et `ERROR`, rejets compris ; `STATUS_UPDATE` recevra les siens avec son premier codec.

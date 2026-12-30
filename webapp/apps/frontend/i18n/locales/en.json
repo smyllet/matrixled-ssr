@@ -145,7 +145,7 @@
             "wrong_size": "The size of the message does not match its type.",
             "wrong_type": "The message is not binary.",
             "unsupported_version": "The selected protocol version is not supported.",
-            "geometry_mismatch": "The received geometry is not the expected one.",
+            "geometry_mismatch": "The received geometry, or the position of a pixel, does not match the panel.",
             "invalid_value": "The message holds a forbidden value.",
             "unexpected_message": "This message type is unknown, or was not expected at this point."
           }

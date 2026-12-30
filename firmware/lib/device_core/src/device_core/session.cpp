@@ -26,7 +26,8 @@ Outcome Session::receive(const uint8_t *data, size_t size, uint16_t *canvas) {
 
   switch (data[0]) {
     case kTypeConfig: return receiveConfig(data, size, canvas);
-    case kTypeFullFrame: return receiveFrame(data, size, canvas);
+    case kTypeFullFrame: return receiveFullFrame(data, size, canvas);
+    case kTypeDeltaFrame: return receiveDeltaFrame(data, size, canvas);
     case kTypeError: {
       Outcome outcome{Event::Refused};
       const Reject reason = decodeError(data, size, outcome.error);
@@ -55,7 +56,7 @@ Outcome Session::receiveConfig(const uint8_t *data, size_t size, uint16_t *canva
   return outcome;
 }
 
-Outcome Session::receiveFrame(const uint8_t *data, size_t size, uint16_t *canvas) {
+Outcome Session::receiveFullFrame(const uint8_t *data, size_t size, uint16_t *canvas) {
   if (!configured_) return Outcome{Event::Unexpected};
 
   FullFrame frame;
@@ -68,6 +69,25 @@ Outcome Session::receiveFrame(const uint8_t *data, size_t size, uint16_t *canvas
 
   Outcome outcome{Event::FrameDrawn};
   outcome.redrawn = true;
+  return outcome;
+}
+
+Outcome Session::receiveDeltaFrame(const uint8_t *data, size_t size, uint16_t *canvas) {
+  // Without the image it modifies, a delta means nothing.
+  if (!configured_ || !hasFrame_) return Outcome{Event::Unexpected};
+
+  DeltaFrame delta;
+  const Reject reason = decodeDeltaFrame(data, size, config_.width, config_.height, delta);
+  if (reason != Reject::None) return rejected(reason);
+
+  for (uint16_t i = 0; i < delta.count; i++) {
+    const DeltaEntry entry = deltaEntry(delta, i);
+    memcpy(frame_ + entry.index * sizeof(entry.rgb), entry.rgb, sizeof(entry.rgb));
+    drawPixels(entry.rgb, 1, config_.brightness, canvas + entry.index);
+  }
+
+  Outcome outcome{Event::FrameDrawn};
+  outcome.redrawn = delta.count > 0;
   return outcome;
 }
 
