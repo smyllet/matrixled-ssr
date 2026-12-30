@@ -99,6 +99,7 @@ static void test_100_3_only_the_platform_stops_a_device_whose_token_is_revoked()
   for (const uint8_t code : {0x04, 0x09}) {
     Device device = started();
     device.schedule.errorReceived(code);
+    expectReason(AskReason::Refused, device);
     expectAction(BootstrapAction::TokenRefused, device.ask(401));
     TEST_ASSERT_TRUE(device.bootstrap.cacheChanged());
     TEST_ASSERT_TRUE(device.bootstrap.cache().empty());

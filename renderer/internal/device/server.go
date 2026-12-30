@@ -116,8 +116,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.registry == nil {
-		// Nothing is known of the devices yet. An ERROR 0x04 would make them give
-		// up, this makes them try again.
+		// Nothing is known of the devices yet: an ERROR 0x04 would tell valid ones
+		// that they are refused, this only makes them try again.
 		s.mu.Unlock()
 		http.Error(w, "no registry received from the platform yet", http.StatusServiceUnavailable)
 		return
