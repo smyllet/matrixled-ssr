@@ -46,6 +46,7 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 ([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module, `firmware/` a
 PlatformIO project.
 `protocol/vectors/` holds the test vectors of the device protocol, shared by every implementation.
+`protocol/control/` holds an example of each control-plane message, read by the tests of the backend and the renderer.
 
 ### Webapp
 

@@ -90,9 +90,9 @@ ajoutées. Le mécanisme, lui, est en place — c'est ce qui compte pour ne pas 
 
 Un renderer conforme doit :
 
-- fermer immédiatement la connexion d'un device sur `device.revoked` ;
-- purger l'entrée de son cache ;
-- remplacer l'entrée de cache et fermer la connexion en cours sur `device.credential_rotated`, avec le même
+- fermer immédiatement, avec `ERROR 0x09`, la connexion d'un device absent du dernier `sync.full`, et purger son
+  entrée de cache ;
+- remplacer l'entrée de cache et fermer la connexion en cours quand `sync.full` porte un nouveau credential, avec le même
   code `ERROR 0x09` : le token présenté par cette connexion n'est plus valide
   ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)) ;
 - horodater son dernier contact de contrôle réussi, et fermer avec `ERROR 0x0A` toute session dont
