@@ -34,6 +34,12 @@
 | [SELF-HOSTING.md](SELF-HOSTING.md) | Contrat d'un renderer tiers | Renderer |
 | [SIMULATOR.md](SIMULATOR.md) | Simulateur, implémentation de référence | Frontend |
 
+### Exploitation
+
+| Document | Contenu |
+|----------|---------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Installer la plateforme sur un serveur, la mettre à jour, la sauvegarder |
+
 ### Références
 
 | Document | Contenu |

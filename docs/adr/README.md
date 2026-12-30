@@ -50,3 +50,5 @@ rouvre en refaisant toute l'analyse.
 | [0029](0029-un-refus-du-renderer-rappelle-le-bootstrap.md) | Un refus du renderer rappelle le bootstrap au lieu d'arrêter le device | Accepté |
 | [0030](0030-inscription-fermee-en-production.md) | L'inscription fermée par défaut en production, les comptes créés en ligne de commande | Accepté |
 | [0031](0031-polices-bitmap-embarquees.md) | Polices bitmap embarquées dans le renderer, « � » pour un caractère absent | Accepté |
+| [0032](0032-un-seul-domaine-derriere-un-traefik-existant.md) | En production, un seul domaine derrière le Traefik du serveur | Accepté |
+| [0033](0033-images-publiees-par-la-ci.md) | Images de production construites et essayées par la CI, puis publiées sur GHCR | Accepté |

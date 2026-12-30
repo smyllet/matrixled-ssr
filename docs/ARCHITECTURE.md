@@ -88,7 +88,8 @@ réduites à un identifiant : le dashboard relit ensuite la ressource par l'API 
 | PostgreSQL (développement) | 5433 | Adonis uniquement |
 
 Ce sont les ports de développement. En production (`docker/compose.production.yml`), **aucun n'est publié** : un reverse
-proxy donne à tous un seul nom de domaine, en HTTPS.
+proxy donne à tous un seul nom de domaine, en HTTPS
+([ADR-0032](adr/0032-un-seul-domaine-derriere-un-traefik-existant.md)). [DEPLOYMENT.md](DEPLOYMENT.md) décrit l'installation.
 
 | Adresse publique | Servie par |
 |------------------|------------|
@@ -165,7 +166,7 @@ Voir [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md).
 
 L'inscription est publique : quiconque connaît l'adresse de la plateforme pourrait créer un compte. Elle est donc
 **fermée par défaut en production**, et `SIGNUP_ENABLED` la rouvre. Fermée, l'API refuse avec `E_SIGNUP_CLOSED`, et les
-comptes se créent sur le serveur avec `node ace user:create`. Voir
+comptes se créent sur le serveur avec la commande `user:create` ([DEPLOYMENT.md](DEPLOYMENT.md#premier-affichage)). Voir
 [ADR-0030](adr/0030-inscription-fermee-en-production.md).
 
 ## Resynchronisation

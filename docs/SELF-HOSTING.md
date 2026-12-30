@@ -7,7 +7,7 @@ La plateforme fournit un **renderer par défaut** mutualisé. Un utilisateur peu
 renderer** sur son réseau, et y rattacher ses devices.
 
 Ce document est le contrat entre la plateforme et un renderer tiers. Il est écrit pour que quelqu'un puisse en
-écrire un sans autre référence que ce dossier.
+écrire un sans autre référence que ce dossier. Pour installer la plateforme entière, voir [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Pourquoi auto-héberger
 
@@ -132,7 +132,8 @@ bout de quelques minutes de coupure est un renderer mal configuré, pas un rende
 
 Le [renderer Go](../renderer/README.md) garde dans un fichier JSON le dernier registre appliqué et la date du dernier
 contact. `RENDERER_STATE_FILE` en donne l'emplacement ; par défaut, `matrixled-renderer/state.json` dans le dossier de
-configuration de l'utilisateur, `~/.config` sous Linux.
+configuration de l'utilisateur, `~/.config` sous Linux. L'image publiée, `ghcr.io/smyllet/matrixled-ssr/renderer`, le garde dans
+`/var/lib/matrixled-renderer/state.json`.
 
 - Le fichier contient des **empreintes de tokens** : il est lisible par son seul propriétaire (`0600`). Ne pas le
   partager, ni le joindre à un rapport de bug.
