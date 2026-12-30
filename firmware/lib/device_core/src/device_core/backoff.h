@@ -24,8 +24,4 @@ class Backoff {
 // it, a renderer that accepts a device then drops it would be retried every second.
 constexpr uint32_t kStableSessionMs = 10000;
 
-// Whether to try again after this ERROR. A refused or revoked token is not sent
-// again (ADR-0021); an expired lease, 0x0A, is transient (ADR-0015).
-bool shouldRetryAfter(uint8_t errorCode);
-
 }  // namespace device_core

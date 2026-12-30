@@ -46,19 +46,11 @@ static void test_85_6_a_stable_session_starts_again_from_1_s() {
   TEST_ASSERT_EQUAL_UINT32(1000, backoff.nextDelayMs(0));
 }
 
-static void test_85_6_only_a_refused_token_ends_the_attempts() {
-  for (uint8_t code = 0x01; code <= 0x0a; code++) {
-    const bool tokenRefused = code == 0x04 || code == 0x09;
-    TEST_ASSERT_EQUAL(!tokenRefused, device_core::shouldRetryAfter(code));
-  }
-}
-
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_85_6_delays_double_from_1_s_up_to_30_s);
   RUN_TEST(test_85_6_delays_stay_between_1_s_and_30_s);
   RUN_TEST(test_85_6_the_longest_delay_is_still_random);
   RUN_TEST(test_85_6_a_stable_session_starts_again_from_1_s);
-  RUN_TEST(test_85_6_only_a_refused_token_ends_the_attempts);
   return UNITY_END();
 }

@@ -8,6 +8,7 @@
 #include <device_core/addresses.h>
 #include <device_core/backoff.h>
 #include <device_core/bootstrap.h>
+#include <device_core/bootstrap_schedule.h>
 #include <device_core/codec.h>
 #include <device_core/display.h>
 #include <device_core/session.h>
@@ -73,6 +74,7 @@ RendererSocket renderer;
 Session session;
 Backoff backoff;
 Bootstrap bootstrap(cacheKey(PLATFORM_URL, DEVICE_TOKEN, {kPanelWidth, kPanelHeight}));
+BootstrapSchedule schedule;
 Url platform;
 // Empty until the platform, or the cache, has given them.
 AddressList addresses;
@@ -85,7 +87,6 @@ uint32_t frameCountStartedAt = 0;
 // Set when a message ends the connection. The socket is closed after its loop():
 // the library is still using it while it delivers a message.
 bool connectionRefused = false;
-bool tokenRefused = false;
 
 void setStatus(uint32_t color) {
   statusPixel.setPixelColor(0, color);
@@ -130,6 +131,8 @@ void logAddress(const char *label, const Url &url) {
 // Ends the current attempt or session. The last frame stays on the panel.
 void retryLater(uint32_t color) {
   if (phase == Phase::Displaying && phaseLasted(kStableSessionMs)) backoff.reset();
+  const bool withoutConfig = phase == Phase::RendererConnecting || phase == Phase::Handshake;
+  if (withoutConfig && WiFi.status() == WL_CONNECTED) schedule.attemptFailed();
   renderer.disconnect();
   addresses.restart();
   if (WiFi.status() != WL_CONNECTED) WiFi.disconnect();
@@ -146,8 +149,24 @@ void connectRenderer() {
   enter(Phase::RendererConnecting, kBlue);
 }
 
+void logAskReason() {
+  switch (schedule.reason()) {
+    case AskReason::Refused:
+      Serial.println("[platform] Asking again: the renderer refused the token of the device");
+      break;
+    case AskReason::Failures:
+      Serial.printf("[platform] Asking again: %u failed attempts in a row\n",
+                    kFailuresBeforeAsking);
+      break;
+    case AskReason::NoAddress:
+    case AskReason::None:
+      break;
+  }
+}
+
 // Asks the platform for the addresses of the renderer, then connects to the first one.
 void askPlatform() {
+  logAskReason();
   logAddress("[platform] Asking", platform);
   setStatus(kCyan);
   const PlatformReply reply = requestBootstrap(platform, DEVICE_TOKEN);
@@ -160,6 +179,7 @@ void askPlatform() {
 
   const BootstrapAction action =
       bootstrap.handle(reply.status, reply.body.data(), reply.body.size());
+  schedule.asked(action);
   if (bootstrap.cacheChanged() && !writeCache(bootstrap.cache())) {
     Serial.println("[platform] The cache could not be written");
   }
@@ -197,10 +217,10 @@ void askPlatform() {
 }
 
 void connectOverWifi() {
-  if (addresses.empty()) {
-    askPlatform();
-  } else {
+  if (schedule.reason() == AskReason::None) {
     connectRenderer();
+  } else {
+    askPlatform();
   }
 }
 
@@ -238,6 +258,7 @@ void onMessage(const uint8_t *data, size_t size) {
       const Config &config = session.config();
       Serial.printf("[renderer] CONFIG received: %ux%u, brightness %u, %u FPS\n", config.width,
                     config.height, config.brightness, config.targetFps);
+      schedule.configReceived();
       if (phase == Phase::Handshake) {
         restartCounters();
         enter(Phase::Displaying, kGreen);
@@ -250,7 +271,7 @@ void onMessage(const uint8_t *data, size_t size) {
     case Event::Refused:
       logRendererError(outcome.error);
       connectionRefused = true;
-      tokenRefused = !shouldRetryAfter(outcome.error.code);
+      schedule.errorReceived(outcome.error.code);
       break;
     case Event::Rejected:
       Serial.printf("[renderer] Invalid message: %s, type 0x%02x, %u bytes\n",
@@ -369,10 +390,7 @@ void loop() {
 
   renderer.loop();
 
-  if (tokenRefused) {
-    renderer.disconnect();
-    halt("the renderer refused DEVICE_TOKEN, check that it is the one it expects");
-  } else if (connectionRefused) {
+  if (connectionRefused) {
     retryLater(kRed);
   } else if (renderer.closed() && phase == Phase::RendererConnecting) {
     Serial.println(addresses.current().encrypted()
