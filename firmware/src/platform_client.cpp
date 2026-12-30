@@ -3,41 +3,40 @@
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
+#include <device_core/body.h>
 #include <device_core/bootstrap.h>
 
+#include <algorithm>
 #include <memory>
 
 namespace {
 
 constexpr int32_t kConnectTimeoutMs = 5000;
 constexpr uint32_t kHandshakeTimeoutS = 10;
-// Without a single byte.
 constexpr uint16_t kSilenceTimeoutMs = 5000;
-// For the whole body: a server sending one byte at a time never goes silent.
-constexpr uint32_t kBodyTimeoutMs = 10000;
+constexpr device_core::BodyLimits kBodyLimits = {device_core::kMaxBootstrapBodySize,
+                                                 kSilenceTimeoutMs, 10000};
 
-// Collects the body, and stops HTTPClient by refusing to write more. getString() has no
-// limit, and the size is not known in advance when the body is chunked.
-class BoundedBody : public Stream {
- public:
-  explicit BoundedBody(std::string &out) : out_(out), startedAt_(millis()) {}
-
-  size_t write(const uint8_t *data, size_t size) override {
-    if (out_.size() + size > device_core::kMaxBootstrapBodySize) return 0;
-    if (millis() - startedAt_ > kBodyTimeoutMs) return 0;
-    out_.append(reinterpret_cast<const char *>(data), size);
-    return size;
+// Returns false when the body is too large, too slow or cut. HTTPClient cannot read it: its
+// own loop never ends when the server goes silent without closing.
+bool readBody(NetworkClient &client, int announcedSize, std::string &out) {
+  device_core::BodyReader reader(announcedSize, kBodyLimits, millis());
+  uint8_t buffer[256];
+  while (reader.state() == device_core::BodyState::Reading) {
+    // Never asks for more than what is there: read() could block.
+    const int available = client.available();
+    const int received =
+        available > 0
+            ? client.read(buffer, std::min(static_cast<size_t>(available), sizeof(buffer)))
+            : 0;
+    const size_t size = received > 0 ? received : 0;
+    // What has arrived may be followed by more, even once the server has closed.
+    reader.update(buffer, size, size > 0 || client.connected(), millis());
+    if (size == 0) delay(1);
   }
-  size_t write(uint8_t byte) override { return write(&byte, 1); }
-
-  int available() override { return 0; }
-  int read() override { return -1; }
-  int peek() override { return -1; }
-
- private:
-  std::string &out_;
-  uint32_t startedAt_;
-};
+  out = reader.body();
+  return reader.state() == device_core::BodyState::Complete;
+}
 
 std::unique_ptr<NetworkClient> makeClient(bool encrypted) {
   if (!encrypted) return std::make_unique<NetworkClient>();
@@ -58,7 +57,8 @@ PlatformReply requestBootstrap(const device_core::Url &url, const char *token) {
   if (!http.begin(*client, url.host.c_str(), url.port, url.target.c_str(), url.encrypted())) {
     return reply;
   }
-  http.setReuse(false);
+  // An HTTP/1.0 server does not send a chunked body, which readBody() would not decode.
+  http.useHTTP10(true);
   // A redirection would send the token elsewhere.
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   http.setConnectTimeout(kConnectTimeoutMs);
@@ -67,10 +67,8 @@ PlatformReply requestBootstrap(const device_core::Url &url, const char *token) {
   http.setAuthorization(token);
 
   reply.status = http.GET();
-  if (reply.status == HTTP_CODE_OK) {
-    BoundedBody body(reply.body);
-    const int written = http.writeToStream(&body);
-    if (written < 0) reply.status = written;
+  if (reply.status == HTTP_CODE_OK && !readBody(*client, http.getSize(), reply.body)) {
+    reply.status = HTTPC_ERROR_STREAM_WRITE;
   }
   http.end();
   return reply;
