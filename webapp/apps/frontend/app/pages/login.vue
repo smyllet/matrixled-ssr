@@ -10,6 +10,8 @@ definePageMeta({
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 
+const { data: signupOpen } = useSignupOpen()
+
 const loginError = ref<string | null>(null)
 
 const formSchema = computed(() =>
@@ -92,7 +94,7 @@ const onSubmit = form.handleSubmit(async (values) => {
         </UiButton>
       </form>
 
-      <div class="text-center mt-4">
+      <div v-if="signupOpen" class="text-center mt-4">
         <NuxtLink to="/register" v-slot="{ navigate, href }">
           <UiButton variant="link" @click="navigate" :href>
             {{ t('pages.login.noAccount') }}

@@ -17,6 +17,10 @@
       },
       "success": "Account created successfully",
       "successDescription": "Your account has been created successfully. You can now log in with your email address {email}.",
+      "closed": {
+        "title": "Sign-up is closed",
+        "description": "This platform does not accept new accounts. If you already have one, log in."
+      },
       "alreadyHaveAccount": "Already have an account? Log in",
       "failure": {
         "title": "Registration failed",
