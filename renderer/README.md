@@ -5,7 +5,7 @@ plateforme, par le [protocole de contrôle](../docs/PROTOCOL-CONTROL.md), quels 
 affichent.
 
 Il est **incomplet** : toute scène affiche la même mire animée, à sa géométrie et à sa cadence, quel que soit son
-contenu. Il n'envoie que des `FULL_FRAME` et ne remonte ni état ni métriques.
+contenu. Il ne remonte ni état ni métriques.
 
 ## Lancer
 
@@ -80,6 +80,15 @@ Le dernier registre et la date du dernier contact sont écrits dans `RENDERER_ST
 Un F orange, à la taille de la scène, qui traverse la dalle de gauche à droite, à l'endroit. Les coins sont rouge en haut à gauche, vert en
 haut à droite, bleu en bas à gauche, blanc en bas à droite. Le fond rougit vers la droite et bleuit vers le bas. Un device
 sans scène est noir.
+
+## Frames envoyées
+
+Chaque connexion reçoit d'abord une `FULL_FRAME`, puis la plus petite des deux frames, ou rien si l'image n'a pas changé
+([arbitrage](../docs/PROTOCOL-DEVICE.md#arbitrage-full--delta)). Sur la mire en 64×32 à 30 FPS, 28 pixels changent par
+image : 147 octets au lieu de 6 153, soit 4 410 octets par seconde au lieu de 184 590, hors en-têtes WebSocket et TCP.
+
+Un firmware antérieur à la réception des `DELTA_FRAME` ferme la connexion à la première qu'il reçoit :
+[le reflasher](../firmware/README.md#compiler-flasher-suivre).
 
 ## Code
 

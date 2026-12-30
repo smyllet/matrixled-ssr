@@ -222,6 +222,7 @@ type client struct {
 	width, height uint16
 	sequence      uint32
 	pending       chan message // of a read left in the background
+	image         []byte       // rebuilt from the frames, nil before the first one
 }
 
 func (h *harness) dial() *client {
@@ -300,7 +301,7 @@ func (c *client) expectConfig(want protocol.Config) {
 func (c *client) expectNewConfig(want protocol.Config) {
 	c.Helper()
 	data := c.read()
-	for data[0] == protocol.TypeFullFrame {
+	for isFrame(data) {
 		c.decode(data)
 		data = c.read()
 	}
@@ -309,23 +310,43 @@ func (c *client) expectNewConfig(want protocol.Config) {
 	}
 }
 
-// frame reads a FULL_FRAME, whose sequence has to follow the previous one.
+func isFrame(data []byte) bool {
+	return data[0] == protocol.TypeFullFrame || data[0] == protocol.TypeDeltaFrame
+}
+
+// frame reads a frame and returns the image the device then shows.
 func (c *client) frame() []byte {
 	c.Helper()
 	return c.decode(c.read())
 }
 
+// decode applies a frame as a device does: a DELTA_FRAME is refused before the
+// first FULL_FRAME, and the sequence has to follow the previous one.
 func (c *client) decode(data []byte) []byte {
 	c.Helper()
-	frame, err := protocol.DecodeFullFrame(data, c.width, c.height)
-	if err != nil {
-		c.Fatalf("received %.40x: %v", data, err)
+	var sequence uint32
+	if c.image != nil && data[0] == protocol.TypeDeltaFrame {
+		frame, err := protocol.DecodeDeltaFrame(data, c.width, c.height)
+		if err != nil {
+			c.Fatalf("received %.40x: %v", data, err)
+		}
+		sequence = frame.Sequence
+		c.image = bytes.Clone(c.image)
+		for _, e := range frame.Entries {
+			copy(c.image[int(e.Index)*3:], []byte{e.R, e.G, e.B})
+		}
+	} else {
+		frame, err := protocol.DecodeFullFrame(data, c.width, c.height)
+		if err != nil {
+			c.Fatalf("received %.40x: %v", data, err)
+		}
+		sequence, c.image = frame.Sequence, frame.Pixels
 	}
-	if frame.Sequence != c.sequence {
-		c.Fatalf("sequence = %d, want %d", frame.Sequence, c.sequence)
+	if sequence != c.sequence {
+		c.Fatalf("sequence = %d, want %d", sequence, c.sequence)
 	}
 	c.sequence++
-	return frame.Pixels
+	return c.image
 }
 
 // expectError allows the frames sent before the ERROR, and checks that the
@@ -333,7 +354,7 @@ func (c *client) decode(data []byte) []byte {
 func (c *client) expectError(code uint8) {
 	c.Helper()
 	data := c.read()
-	for data[0] == protocol.TypeFullFrame {
+	for isFrame(data) {
 		data = c.read()
 	}
 	got, err := protocol.DecodeError(data)
@@ -353,7 +374,7 @@ func (c *client) expectGoingAway() {
 	c.Helper()
 	for {
 		data, err := c.tryRead(time.Minute)
-		if err == nil && (data[0] == protocol.TypeFullFrame || data[0] == protocol.TypeConfig) {
+		if err == nil && (isFrame(data) || data[0] == protocol.TypeConfig) {
 			continue
 		}
 		if websocket.CloseStatus(err) != websocket.StatusGoingAway {

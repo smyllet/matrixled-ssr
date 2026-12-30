@@ -357,7 +357,8 @@ est une source classique de dépassement de lecture.
 
 ## Arbitrage FULL / DELTA
 
-Avant chaque envoi, le renderer calcule les deux tailles et **envoie la plus petite** :
+Avant chaque envoi, le renderer compare la nouvelle image à la **dernière réellement envoyée sur cette connexion**,
+calcule les deux tailles et **envoie la plus petite** :
 
 ```
 fullSize  = 9 + width × height × 3
@@ -369,8 +370,11 @@ sinon                          → FULL_FRAME
 ```
 
 La règle est **exacte** : elle compare les deux coûts réels au lieu d'approcher le point de bascule par un seuil
-en pourcentage. Le point d'équilibre s'en déduit — le mode différentiel cesse d'être rentable au-delà de
-`(3 × width × height + 2) / 5` pixels modifiés, soit environ 60 % des pixels.
+en pourcentage. À taille égale, c'est une `FULL_FRAME`. Le point d'équilibre s'en déduit — le mode différentiel cesse
+d'être rentable à partir de `(3 × width × height + 2) / 5` pixels modifiés, soit environ 60 % des pixels.
+
+`count` tient donc toujours sur 16 bits : sur la plus grande dalle, 65 536 pixels, une `DELTA_FRAME` a au plus
+39 321 entrées.
 
 Cas particuliers, à respecter impérativement :
 
@@ -378,8 +382,8 @@ Cas particuliers, à respecter impérativement :
   dalle avant elle.
 - **Après toute reconnexion**, même immédiate, la première frame est une `FULL_FRAME`. L'état du device est
   réputé inconnu.
-- Une frame identique à la précédente n'est pas envoyée. Un affichage statique consomme donc zéro bande
-  passante.
+- Une frame identique à la dernière envoyée ne l'est pas, même si la scène a changé entre-temps, et n'avance pas
+  `sequence`. Un affichage statique consomme donc zéro bande passante.
 
 ---
 
@@ -393,8 +397,8 @@ Règle : **la dernière frame gagne.**
 
 - Le renderer conserve au plus **une** frame en attente par device.
 - Si la socket n'est pas immédiatement écrivable, la frame en attente est **remplacée**, jamais mise en file.
-- Une frame remplacée est comptée comme abandonnée, et l'état différentiel est invalidé : la prochaine frame
-  effectivement émise sera une `FULL_FRAME`, puisque le renderer ne sait plus ce que le device affiche.
+- Une frame remplacée est comptée comme abandonnée. Elle n'impose pas de `FULL_FRAME` : la suivante est comparée à la
+  dernière frame envoyée, que TCP garantit au device de recevoir avant elle, et non à celle qui a été remplacée.
 
 Empiler les frames produirait un affichage en retard croissant, ce qui est pire qu'un affichage qui saute des
 images.

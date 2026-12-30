@@ -157,12 +157,17 @@ func TestRun(t *testing.T) {
 
 		close(revoke)
 		waitFor(t, "close of the control connection", revoked)
-		for range 5 {
+		for i := range 5 {
 			_, data, err := conn.Read(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := protocol.DecodeFullFrame(data, 128, 64); err != nil {
+			if i == 0 {
+				_, err = protocol.DecodeFullFrame(data, 128, 64)
+			} else {
+				_, err = protocol.DecodeDeltaFrame(data, 128, 64)
+			}
+			if err != nil {
 				t.Fatal(err)
 			}
 		}

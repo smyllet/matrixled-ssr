@@ -47,6 +47,11 @@ type frameFields struct {
 	Pixels   [][][3]uint8 `json:"pixels"`
 }
 
+type deltaFields struct {
+	Sequence uint32       `json:"sequence"`
+	Entries  []DeltaEntry `json:"entries"` // The names match without their case.
+}
+
 type errorFields struct {
 	Code    uint8  `json:"code"`
 	Message string `json:"message"`
@@ -88,6 +93,15 @@ func TestVectors(t *testing.T) {
 				return FullFrame{f.Sequence, f.Width, f.Height, pixels}
 			},
 		},
+		"delta_frame.json": {
+			decode: func(b []byte, v vector) (encoder, error) {
+				return DecodeDeltaFrame(b, v.Negotiated.Width, v.Negotiated.Height)
+			},
+			parse: func(t *testing.T, raw json.RawMessage) encoder {
+				f := parseFields[deltaFields](t, raw)
+				return DeltaFrame{f.Sequence, f.Entries}
+			},
+		},
 		"error.json": {
 			decode: func(b []byte, _ vector) (encoder, error) { return DecodeError(b) },
 			parse: func(t *testing.T, raw json.RawMessage) encoder {
@@ -102,17 +116,12 @@ func TestVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The renderer does not send this message yet (#35).
-	withoutCodec := map[string]bool{"delta_frame.json": true}
-	if want := len(codecs) + len(withoutCodec); len(files) != want {
-		t.Fatalf("found %d vector files, want %d", len(files), want)
+	if len(files) != len(codecs) {
+		t.Fatalf("found %d vector files, want %d", len(files), len(codecs))
 	}
 
 	for _, path := range files {
 		file := filepath.Base(path)
-		if withoutCodec[file] {
-			continue
-		}
 		codec, ok := codecs[file]
 		if !ok {
 			t.Fatalf("no codec for %s", file)
@@ -129,8 +138,12 @@ func TestVectors(t *testing.T) {
 			t.Fatalf("%s has no vector", file)
 		}
 
+		criteria := "81-1 "
+		if file == "delta_frame.json" {
+			criteria = "35-1 35-5 "
+		}
 		for _, v := range content.Vectors {
-			t.Run("81-1 "+file+" "+v.Name, func(t *testing.T) {
+			t.Run(criteria+file+" "+v.Name, func(t *testing.T) {
 				message, err := hex.DecodeString(v.Hex)
 				if err != nil {
 					t.Fatal(err)
