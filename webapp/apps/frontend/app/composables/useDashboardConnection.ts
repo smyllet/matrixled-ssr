@@ -1,17 +1,18 @@
 import { Transmit } from '@adonisjs/transmit-client'
 
+import { PersistentEventSource } from '~/lib/persistentEventSource'
+
+/** Failed attempts in a row before the banner shows: about half a minute. */
+const ATTEMPTS_BEFORE_WARNING = 5
+
 /**
- * Whether the notification channel has given up for good.
+ * Whether the notification channel has been down for a while.
  *
- * `transmit-client` retries a dropped stream `maxReconnectAttempts` times — 5
- * by default — then stops and never tries again. That was harmless while the
- * Nuxt hooks refreshed the interface locally; now that SSE is the only refresh
- * path, the dashboard stops reflecting anything past that point, the user's own
- * actions included. Silent staleness is worse than a visible failure, hence
- * this flag and the banner that reads it.
+ * SSE is the only refresh path: without it, the dashboard stops reflecting
+ * anything, the user's own actions included. Silent staleness is worse than a
+ * visible failure, hence this flag and the banner that reads it.
  *
- * The client cannot recover by itself: only a new one clears this, which takes
- * the reload the banner asks for, or signing in again.
+ * The stream never stops trying, and the flag clears as soon as it is back.
  */
 export function useDashboardConnectionLost() {
   return useState('dashboard-connection-lost', () => false)
@@ -32,10 +33,15 @@ export function useDashboardConnectionLost() {
  * travels with the stream — in dev through the `/__transmit` proxy declared in
  * `nuxt.config.ts`, since the transmit routes sit at the backend root, outside
  * the `/api` prefix.
+ *
+ * `onResubscribed` runs when a channel is subscribed again after a cut:
+ * whatever was sent meanwhile is lost.
  */
-export function useDashboardConnection() {
+export function useDashboardConnection(onResubscribed: () => void) {
   const connectionLost = useDashboardConnectionLost()
   connectionLost.value = false
+
+  const channels = new Set<string>()
 
   const transmit = new Transmit({
     baseUrl: window.location.origin,
@@ -58,13 +64,21 @@ export function useDashboardConnection() {
         void navigateTo('/login')
       }
     },
-    /**
-     * Fired once `maxReconnectAttempts` is exhausted, after which the client
-     * never retries. SSE being the only refresh path, the dashboard would go
-     * on showing stale rows without a word — so it says so instead.
-     */
-    onReconnectFailed: () => {
-      connectionLost.value = true
+    eventSourceFactory: (url, options) =>
+      new PersistentEventSource(() => new EventSource(url, options)) as unknown as EventSource,
+    /** No limit: at the limit, the client would close the stream for good. */
+    maxReconnectAttempts: 0,
+    onReconnectAttempt: (attempt) => {
+      if (attempt > ATTEMPTS_BEFORE_WARNING) {
+        connectionLost.value = true
+      }
+    },
+    onSubscription: (channel) => {
+      if (channels.has(channel)) {
+        onResubscribed()
+      }
+
+      channels.add(channel)
     },
   })
 
@@ -72,6 +86,7 @@ export function useDashboardConnection() {
 
   transmit.on('connected', () => {
     connected.value = true
+    connectionLost.value = false
   })
 
   transmit.on('disconnected', () => {

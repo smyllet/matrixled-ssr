@@ -121,16 +121,18 @@ concernée, laquelle contient déjà l'entité créée ou ne contient plus l'ent
 
 ## Reconnexion, et son échec
 
-`EventSource` reconnecte nativement, et le client ré-enregistre ses abonnements de lui-même. Il n'y a **aucune
-resynchronisation** à spécifier : la relecture qui suit chaque message repart de la source de vérité, donc une
-coupure ne peut faire perdre que des notifications, pas de l'état.
+`EventSource` reconnecte nativement après une coupure, mais **abandonne à la première réponse autre que `200`**. C'est ce
+que rend un reverse proxy (`404`, `502`) pendant que la plateforme redémarre : chaque mise à jour laisserait les
+dashboards ouverts sans flux. Le dashboard ouvre donc un nouveau flux dans ce cas, après 1 s, puis 2, 4, 8, 16 et 30 s,
+**sans jamais s'arrêter**. Le client ré-enregistre ensuite ses abonnements de lui-même.
 
-Mais le client **abandonne définitivement** après `maxReconnectAttempts` tentatives — 5 par défaut. Le SSE
-étant le **seul** chemin de rafraîchissement, l'interface cesse alors de refléter quoi que ce soit, **y compris
-les actions de l'utilisateur lui-même** : il crée une scène, la requête réussit, et la liste ne bouge pas.
+Les notifications émises pendant la coupure sont perdues. Le client **relit donc les listes** quand ses abonnements sont
+rétablis : un redémarrage change la présence des renderers, et aucun message ne le redirait.
 
-Une péremption silencieuse est pire qu'un échec visible. Le dashboard affiche donc un bandeau invitant à
-recharger la page, seul moyen de reprendre un flux — le client ne se rétablit pas tout seul passé ce point.
+Le SSE étant le **seul** chemin de rafraîchissement, l'interface ne reflète plus rien pendant une coupure, **y compris
+les actions de l'utilisateur lui-même** : il crée une scène, la requête réussit, et la liste ne bouge pas. Une péremption
+silencieuse est pire qu'un échec visible : après cinq tentatives échouées, le dashboard affiche un bandeau, qu'il retire
+dès que le flux revient.
 
 Un `401` sur un abonnement signifie une session expirée, et redirige vers la page de connexion.
 

@@ -50,12 +50,18 @@ function isDashboardEvent(message: unknown): message is DashboardEvent {
  * - `platform` — what belongs to the platform and every user sees, today the
  *   ownerless renderer that `getVisibleRenderers` hands to everyone.
  *
+ * The lists are also read again when the stream comes back after a cut: a
+ * restart of the platform changes the presence of the renderers, and nothing
+ * would say so again.
+ *
  * Meant to be called once, from the authenticated layout: its unmount disposes
  * the scope, which closes the stream. The server drops the subscriptions of a
  * closed stream, so there is nothing to unsubscribe from.
  */
 export function useDashboardEvents() {
-  const { transmit, connected } = useDashboardConnection()
+  const { transmit, connected } = useDashboardConnection(() => {
+    void refreshNuxtData(Object.values(DATA_KEY_BY_ENTITY))
+  })
   const { data: user } = useCurrentUser()
 
   const subscribed = new Set<string>()
