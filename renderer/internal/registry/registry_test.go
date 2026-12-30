@@ -1,0 +1,137 @@
+package registry
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	firstID  = "1f0e4c52-6a0b-4d3f-9a55-0b6d3c1a7e01"
+	secondID = "1f0e4c52-6a0b-4d3f-9a55-0b6d3c1a7e02"
+	sceneID  = "7c9b2d10-3e4f-4a5b-8c6d-9e0f1a2b3c4d"
+)
+
+func examplePayload(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "protocol", "control", "sync_full.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message struct{ Payload json.RawMessage }
+	if err := json.Unmarshal(data, &message); err != nil {
+		t.Fatal(err)
+	}
+	return string(message.Payload)
+}
+
+func TestDecodeSharedExample(t *testing.T) {
+	r, err := Decode([]byte(examplePayload(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Devices()) != 2 || r.SceneCount() != 1 {
+		t.Fatalf("%d devices, %d scenes", len(r.Devices()), r.SceneCount())
+	}
+	first, ok := r.DeviceByPrefix("0123456789ab")
+	if !ok || first.ID != firstID || first.Width != 128 || first.Height != 64 ||
+		first.Brightness != 128 || first.MaxFPS != 20 || first.SceneID != sceneID {
+		t.Errorf("first device = %+v", first)
+	}
+	second, ok := r.Device(secondID)
+	if !ok || second.MaxFPS != 0 || second.SceneID != "" || second.Brightness != 255 {
+		t.Errorf("second device = %+v", second)
+	}
+	if _, ok := r.DeviceByPrefix("unknown"); ok {
+		t.Error("an unknown prefix finds a device")
+	}
+
+	output, err := r.Output(first)
+	want := Output{Scene: Scene{ID: sceneID, Version: 12, Width: 64, Height: 32, TargetFPS: 30}, Scale: 2, Every: 2, FPS: 15}
+	if err != nil || output != want {
+		t.Errorf("output = %+v, %v, want %+v", output, err, want)
+	}
+	if output, err := r.Output(second); err != nil || !output.Black() || output.FPS != 1 {
+		t.Errorf("without a scene: %+v, %v", output, err)
+	}
+}
+
+func TestDecodeRejects(t *testing.T) {
+	example := examplePayload(t)
+	for _, test := range []struct{ name, old, new string }{
+		{"89-6 a missing scene", `"scene_id": "` + sceneID + `",` + "\n        \"version\"", `"scene_id": "other",` + "\n        \"version\""},
+		{"89-6 a duplicate device", secondID, firstID},
+		{"89-6 a duplicate prefix", "ba9876543210", "0123456789ab"},
+		{"an empty prefix", "ba9876543210", ""},
+		{"a zero width", `"width": 128`, `"width": 0`},
+		{"too many pixels", `"width": 128`, `"width": 1025`},
+		{"a product of 2^32", `"width": 128,` + "\n        " + `"height": 64`, `"width": 65536, "height": 65536`},
+		{"a brightness out of range", `"brightness": 255`, `"brightness": 256`},
+		{"no brightness", `"brightness": 255`, `"brightness": null`},
+		{"a zero cadence", `"target_fps": 30`, `"target_fps": 0`},
+		{"a zero cap", `"max_fps": 20`, `"max_fps": 0`},
+		{"a wrong type", `"width": 128`, `"width": "128"`},
+		{"no list of devices", `"devices"`, `"other"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			payload := strings.Replace(example, test.old, test.new, 1)
+			if payload == example {
+				t.Fatal("the example was not altered")
+			}
+			if _, err := Decode([]byte(payload)); err == nil {
+				t.Error("accepted")
+			}
+		})
+	}
+
+	t.Run("89-6 a duplicate scene", func(t *testing.T) {
+		scene := `{"scene_id":"a","version":1,"width":1,"height":1,"target_fps":1}`
+		if _, err := Decode([]byte(`{"scenes":[` + scene + `,` + scene + `],"devices":[]}`)); err == nil {
+			t.Error("accepted")
+		}
+	})
+	t.Run("an empty registry is valid", func(t *testing.T) {
+		if _, err := Decode([]byte(`{"scenes":[],"devices":[]}`)); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestOutput(t *testing.T) {
+	for _, test := range []struct {
+		name                        string
+		width, height, fps, maxFPS  int
+		wantScale, wantEvery, wantN int
+	}{
+		{"89-10 same geometry, no cap", 64, 32, 30, 0, 1, 1, 30},
+		{"89-10 a cap above the scene changes nothing", 64, 32, 30, 60, 1, 1, 30},
+		{"89-10 the cap rounds the ratio up", 64, 32, 30, 29, 1, 2, 15},
+		{"89-10 the cadence is rounded to the nearest", 64, 32, 50, 20, 1, 3, 17},
+		{"89-10 the cadence is at least 1", 64, 32, 1, 1, 1, 1, 1},
+		{"89-10 a larger device", 256, 128, 60, 10, 4, 6, 10},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			scene := Scene{ID: "s", Width: 64, Height: 32, TargetFPS: test.fps}
+			r := &Registry{scenes: map[string]Scene{"s": scene}}
+			got, err := r.Output(Device{SceneID: "s", Width: test.width, Height: test.height, MaxFPS: test.maxFPS})
+			want := Output{Scene: scene, Scale: test.wantScale, Every: test.wantEvery, FPS: uint8(test.wantN)}
+			if err != nil || got != want {
+				t.Errorf("output = %+v, %v, want %+v", got, err, want)
+			}
+		})
+	}
+
+	for name, size := range map[string][2]int{
+		"different ratios": {128, 32}, "not an integer": {96, 48}, "smaller than the scene": {32, 16},
+	} {
+		t.Run("89-10 a distorted scene is refused: "+name, func(t *testing.T) {
+			r := &Registry{scenes: map[string]Scene{"s": {ID: "s", Width: 64, Height: 32, TargetFPS: 30}}}
+			output, err := r.Output(Device{SceneID: "s", Width: size[0], Height: size[1]})
+			if err == nil || !output.Black() || output.FPS != 1 {
+				t.Errorf("output = %+v, %v", output, err)
+			}
+		})
+	}
+}

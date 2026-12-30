@@ -25,20 +25,19 @@ dans le résultat. Sans ces deux variables, la page dit quoi configurer et le me
 
 ### Lancer le renderer et le simulateur
 
-Le dashboard doit déjà fonctionner ([démarrage](../README.md#démarrage)). Dans un premier terminal :
+Le dashboard doit déjà fonctionner ([démarrage](../README.md#démarrage)), et le renderer être
+[relié à la plateforme](../renderer/README.md#lancer).
 
-```bash
-cd renderer
-RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer
-```
+1. Dans le dashboard, créer un device simulateur de 64×32, assigné à ce renderer et à une scène de 64×32. Copier son
+   token, qui n'est affiché qu'une fois.
+2. Depuis `webapp/`, créer la configuration de la page, une seule fois :
 
-Dans un second :
+   ```bash
+   cp apps/frontend/.env.example apps/frontend/.env
+   ```
 
-```bash
-cd webapp
-cp apps/frontend/.env.example apps/frontend/.env   # une seule fois ; même token que ci-dessus
-pnpm dev
-```
+   Y remplacer la valeur de `NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN` par ce token, puis relancer `pnpm dev`. Un token
+   régénéré dans le dashboard est à recopier ici.
 
 Ouvrir http://localhost:3000/simulator et cliquer sur « Connecter ». Ce que l'image doit montrer est décrit dans
 [renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).

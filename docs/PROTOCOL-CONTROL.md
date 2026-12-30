@@ -10,8 +10,8 @@
 Ce document spécifie le canal entre un **renderer** et **AdonisJS** : configuration et registre dans un sens,
 état dans l'autre.
 
-> **État actuel.** Côté Adonis, la [forme du canal](#forme-du-canal) (#26), l'enveloppe, `renderer.hello`, `sync.full` et
-> le refus d'une rotation sont implémentés (#89). Le côté renderer arrive avec #89. `device.status`, `renderer.metrics` et la
+> **État actuel.** La [forme du canal](#forme-du-canal) (#26), l'enveloppe, `renderer.hello`, `sync.full` et le refus d'une
+> rotation sont implémentés des deux côtés (#89). `device.status`, `renderer.metrics` et la
 > [négociation de capacités](#négociation-de-capacités) ne le sont pas : les capacités déclarées sont enregistrées, sans
 > être comparées aux scènes assignées.
 

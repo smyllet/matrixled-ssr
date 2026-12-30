@@ -101,6 +101,9 @@ Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`,
 Un message de plus de 1 024 octets est refusé avec `ERROR 0x01` à tout moment, avant tout autre contrôle. Aucune
 version de `DEVICE_HELLO` ne peut donc dépasser cette taille.
 
+Un renderer qui n'a encore reçu aucun registre répond `503` à l'ouverture. Il ne connaît aucun device, et un
+`ERROR 0x04` arrêterait pour de bon ceux qui sont valides : le device réessaie, comme pour un renderer injoignable.
+
 ### Authentification
 
 La connexion s'ouvre **sans credential** : l'API WebSocket des navigateurs ne permet pas de définir d'en-tête

@@ -3,214 +3,83 @@ package device
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"fmt"
-	"log/slog"
-	"net"
-	"net/http/httptest"
-	"runtime"
+	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/smyllet/matrixled-ssr/renderer/internal/credential"
 	"github.com/smyllet/matrixled-ssr/renderer/internal/protocol"
+	"github.com/smyllet/matrixled-ssr/renderer/internal/registry"
 )
 
-const testToken = "mxd_test"
-
-var validHello = protocol.DeviceHello{FirmwareVersion: 0x0102, Width: 3, Height: 2, Token: testToken}
-
-func testOptions() Options {
-	return Options{
-		TokenHash: sha256.Sum256([]byte(testToken)),
-		Config:    protocol.Config{Width: 3, Height: 2, Brightness: 128, TargetFPS: 60, StatusIntervalS: 10},
-		Render: func(frame int) []byte {
-			pixels := make([]byte, 3*2*3)
-			pixels[0] = byte(frame)
-			return pixels
-		},
-		AuthTimeout: 5 * time.Second,
-		Log:         slog.New(slog.DiscardHandler),
-	}
-}
-
-// startServer returns the address of a running server, and what stops it.
-func startServer(t *testing.T, options Options) (url string, stop func()) {
+func bubble(t *testing.T, name string, test func(*testing.T)) {
 	t.Helper()
-	server := NewServer(options)
-	listener := httptest.NewServer(server)
-	ctx, cancel := context.WithCancel(context.Background())
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		server.Run(ctx)
-	}()
-	stop = func() {
-		cancel()
-		select {
-		case <-stopped:
-		case <-time.After(3 * time.Second):
-			t.Error("the server does not stop")
-		}
-		listener.Close()
-	}
-	t.Cleanup(stop)
-	return listener.URL, stop
-}
-
-type client struct {
-	*testing.T
-	conn *websocket.Conn
-	ctx  context.Context
-}
-
-func dial(t *testing.T, url string) client {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(cancel)
-	conn, _, err := websocket.Dial(ctx, url, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn.SetReadLimit(-1)
-	t.Cleanup(func() { conn.CloseNow() })
-	return client{t, conn, ctx}
-}
-
-func (c client) send(kind websocket.MessageType, data []byte) {
-	c.Helper()
-	if err := c.conn.Write(c.ctx, kind, data); err != nil {
-		c.Fatal(err)
-	}
-}
-
-func (c client) read() []byte {
-	c.Helper()
-	kind, data, err := c.conn.Read(c.ctx)
-	if err != nil {
-		c.Fatal(err)
-	}
-	if kind != websocket.MessageBinary {
-		c.Fatalf("received a %v message", kind)
-	}
-	return data
-}
-
-func (c client) expectConfig(want protocol.Config) {
-	c.Helper()
-	got, err := protocol.DecodeConfig(c.read())
-	if err != nil || got != want {
-		c.Fatalf("CONFIG = %+v, %v, want %+v", got, err, want)
-	}
-}
-
-func (c client) expectFrame(config protocol.Config, sequence uint32) {
-	c.Helper()
-	frame, err := protocol.DecodeFullFrame(c.read(), config.Width, config.Height)
-	if err != nil {
-		c.Fatal(err)
-	}
-	if frame.Sequence != sequence {
-		c.Fatalf("sequence = %d, want %d", frame.Sequence, sequence)
-	}
-}
-
-// expectError reads up to the ERROR, skipping the frames sent before it when
-// allowed, then checks that the connection is closed.
-func (c client) expectError(code uint8, skipFrames bool) {
-	c.Helper()
-	data := c.read()
-	for skipFrames && data[0] == protocol.TypeFullFrame {
-		data = c.read()
-	}
-	got, err := protocol.DecodeError(data)
-	if err != nil {
-		c.Fatalf("received %x: %v", data, err)
-	}
-	if got.Code != code {
-		c.Fatalf("ERROR 0x%02X (%s), want 0x%02X", got.Code, got.Message, code)
-	}
-	c.expectClosed(websocket.StatusPolicyViolation)
-}
-
-func (c client) expectClosed(status websocket.StatusCode) {
-	c.Helper()
-	for {
-		_, data, err := c.conn.Read(c.ctx)
-		if err == nil && data[0] == protocol.TypeFullFrame && status == websocket.StatusGoingAway {
-			continue // Sent before the shutdown.
-		}
-		if got := websocket.CloseStatus(err); got != status {
-			c.Fatalf("read = %x, %v, want close status %d", data, err, status)
-		}
-		return
-	}
+	t.Run(name, func(t *testing.T) { synctest.Test(t, test) })
 }
 
 func TestSession(t *testing.T) {
-	options := testOptions()
-	url, _ := startServer(t, options)
+	device := alone()["a"]
 
-	t.Run("81-2 a valid token receives CONFIG, then frames numbered from 0", func(t *testing.T) {
+	bubble(t, "81-2 a valid token receives CONFIG, then frames numbered from 0", func(t *testing.T) {
+		h := start(t, testScenes, alone())
 		for range 2 { // The sequence restarts with each connection.
-			c := dial(t, url)
-			c.send(websocket.MessageBinary, validHello.Encode())
-			c.expectConfig(options.Config)
-			for sequence := range uint32(10) {
-				c.expectFrame(options.Config, sequence)
+			c := h.connect(device)
+			c.expectConfig(config(device, testFPS))
+			for range 10 {
+				c.frame()
 			}
-			c.conn.Close(websocket.StatusNormalClosure, "")
+			c.conn.CloseNow()
 		}
 	})
 
-	t.Run("STATUS_UPDATE and ERROR from the device keep the connection open", func(t *testing.T) {
-		c := dial(t, url)
-		c.send(websocket.MessageBinary, validHello.Encode())
-		c.expectConfig(options.Config)
-		status := make([]byte, 27)
+	bubble(t, "STATUS_UPDATE and ERROR from the device keep the connection open", func(t *testing.T) {
+		c := start(t, testScenes, alone()).connect(device)
+		c.expectConfig(config(device, testFPS))
+		status := make([]byte, protocol.StatusUpdateSize)
 		status[0] = protocol.TypeStatusUpdate
 		c.send(websocket.MessageBinary, status)
 		c.send(websocket.MessageBinary, protocol.Error{Code: protocol.CodeMalformed}.Encode())
-		for sequence := range uint32(10) {
-			c.expectFrame(options.Config, sequence)
+		for range 10 {
+			c.frame()
 		}
 	})
 
-	t.Run("an unexpected message after authentication gets ERROR 0x01", func(t *testing.T) {
-		c := dial(t, url)
-		c.send(websocket.MessageBinary, validHello.Encode())
-		c.expectConfig(options.Config)
-		c.send(websocket.MessageBinary, validHello.Encode())
-		c.expectError(protocol.CodeMalformed, true)
-	})
-}
-
-func TestTruncatedStatusUpdate(t *testing.T) {
-	options := testOptions()
-	url, _ := startServer(t, options)
-	c := dial(t, url)
-	c.send(websocket.MessageBinary, validHello.Encode())
-	c.expectConfig(options.Config)
-	c.send(websocket.MessageBinary, []byte{protocol.TypeStatusUpdate})
-	c.expectError(protocol.CodeMalformed, true)
+	for name, data := range map[string][]byte{
+		"a second DEVICE_HELLO":     helloFor(device).Encode(),
+		"a truncated STATUS_UPDATE": {protocol.TypeStatusUpdate},
+	} {
+		bubble(t, name+" gets ERROR 0x01", func(t *testing.T) {
+			c := start(t, testScenes, alone()).connect(device)
+			c.expectConfig(config(device, testFPS))
+			c.send(websocket.MessageBinary, data)
+			c.expectError(protocol.CodeMalformed)
+		})
+	}
 }
 
 func TestRefusals(t *testing.T) {
-	url, _ := startServer(t, testOptions())
-
-	wrongToken := validHello
-	wrongToken.Token = "mxd_wrong"
-	noToken := validHello
-	noToken.Token = ""
-	wrongGeometry := validHello
-	wrongGeometry.Width, wrongGeometry.Height = validHello.Height, validHello.Width
+	valid := helloFor(alone()["a"])
+	withToken := func(token string) []byte {
+		hello := valid
+		hello.Token = token
+		return hello.Encode()
+	}
+	wrongGeometry := valid
+	wrongGeometry.Width, wrongGeometry.Height = valid.Height, valid.Width
 	wrongBoth := wrongGeometry
-	wrongBoth.Token = "mxd_wrong"
-	wrongVersion := validHello.Encode()
+	wrongBoth.Token = "mxd_pa_wrong"
+	wrongVersion := valid.Encode()
 	wrongVersion[1] = 2
 
 	for _, test := range []struct {
@@ -219,217 +88,523 @@ func TestRefusals(t *testing.T) {
 		data []byte
 		code uint8
 	}{
-		{"81-3 wrong token gets 0x04", websocket.MessageBinary, wrongToken.Encode(), protocol.CodeAuthRefused},
-		{"81-3 empty token gets 0x04", websocket.MessageBinary, noToken.Encode(), protocol.CodeAuthRefused},
+		{"81-3 wrong secret gets 0x04", websocket.MessageBinary, withToken("mxd_pa_wrong"), protocol.CodeAuthRefused},
+		{"81-3 empty token gets 0x04", websocket.MessageBinary, withToken(""), protocol.CodeAuthRefused},
+		{"89-8 a renderer token gets 0x04", websocket.MessageBinary, withToken("mxr_pa_secret"), protocol.CodeAuthRefused},
 		{"81-3 wrong geometry gets 0x03", websocket.MessageBinary, wrongGeometry.Encode(), protocol.CodeGeometryMismatch},
 		{"81-3 wrong token hides the wrong geometry", websocket.MessageBinary, wrongBoth.Encode(), protocol.CodeAuthRefused},
 		{"81-3 unsupported version gets 0x06", websocket.MessageBinary, wrongVersion, protocol.CodeUnsupportedVersion},
-		{"malformed DEVICE_HELLO gets 0x01", websocket.MessageBinary, validHello.Encode()[:12], protocol.CodeMalformed},
+		{"malformed DEVICE_HELLO gets 0x01", websocket.MessageBinary, valid.Encode()[:12], protocol.CodeMalformed},
 		{"empty message gets 0x01", websocket.MessageBinary, nil, protocol.CodeMalformed},
-		{"text message gets 0x01", websocket.MessageText, validHello.Encode(), protocol.CodeMalformed},
+		{"text message gets 0x01", websocket.MessageText, valid.Encode(), protocol.CodeMalformed},
 		{"oversized message gets 0x01", websocket.MessageBinary, make([]byte, 100_000), protocol.CodeMalformed},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			c := dial(t, url)
+		bubble(t, test.name, func(t *testing.T) {
+			c := start(t, testScenes, alone()).dial()
 			c.send(test.kind, test.data)
-			c.expectError(test.code, false)
+			c.expectError(test.code)
 		})
 	}
 
-	t.Run("81-3 silence gets 0x05", func(t *testing.T) {
-		options := testOptions()
-		options.AuthTimeout = 50 * time.Millisecond
-		url, _ := startServer(t, options)
-		start := time.Now()
-		c := dial(t, url)
-		c.expectError(protocol.CodeAuthTimeout, false)
-		if elapsed := time.Since(start); elapsed < options.AuthTimeout {
-			t.Errorf("closed after %v, before the timeout", elapsed)
+	bubble(t, "89-8 an unknown prefix gets 0x04 without any computation", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.dial()
+		c.send(websocket.MessageBinary, withToken("mxd_unknown_secret"))
+		c.expectError(protocol.CodeAuthRefused)
+		if h.verified != 0 {
+			t.Errorf("%d verifications", h.verified)
 		}
 	})
 
-	t.Run("81-3 the default timeout is 5 seconds", func(t *testing.T) {
-		if DefaultAuthTimeout != 5*time.Second {
-			t.Errorf("default timeout = %v", DefaultAuthTimeout)
+	bubble(t, "89-8 an unusable hash gets 0x04, and is logged without the secret", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		h.server.Verify = func(context.Context, string, string) (bool, error) { return true, errors.New("too expensive") }
+		h.connect(alone()["a"]).expectError(protocol.CodeAuthRefused)
+		if h.logged("too expensive") != 1 || h.logged("secret") != 0 {
+			t.Errorf("logs: %s", h.logs.String())
+		}
+	})
+
+	bubble(t, "81-3 silence gets 0x05 after 5 seconds", func(t *testing.T) {
+		c := start(t, testScenes, alone()).dial()
+		opened := time.Now()
+		c.expectError(protocol.CodeAuthTimeout)
+		if elapsed := time.Since(opened); elapsed != 5*time.Second {
+			t.Errorf("closed after %v", elapsed)
+		}
+	})
+
+	bubble(t, "89-8 a verification that waits too long gets 0x05", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		h.server.Verify = func(ctx context.Context, _, _ string) (bool, error) {
+			<-ctx.Done()
+			return false, ctx.Err()
+		}
+		h.connect(alone()["a"]).expectError(protocol.CodeAuthTimeout)
+	})
+
+	bubble(t, "before the first registry, the upgrade gets a 503 that devices retry", func(t *testing.T) {
+		h := newHarness(t)
+		h.listen()
+		response, err := (&http.Client{Transport: h.transport}).Get("http://renderer.example.com/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusServiceUnavailable {
+			t.Errorf("status %d", response.StatusCode)
+		}
+	})
+}
+
+func TestSharedExample(t *testing.T) {
+	bubble(t, "89-8 the devices of the platform authenticate with their tokens, at the same time", func(t *testing.T) {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", "protocol", "control", "sync_full.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var message struct{ Payload json.RawMessage }
+		if err := json.Unmarshal(data, &message); err != nil {
+			t.Fatal(err)
+		}
+		r, err := registry.Decode(message.Payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t)
+		h.server.Verify = credential.NewVerifier().Verify
+		h.server.Apply(r)
+		h.listen()
+
+		first, second := h.dial(), h.dial()
+		first.hello(protocol.DeviceHello{Width: 128, Height: 64, Token: "mxd_0123456789ab_" + strings.Repeat("a1", 32)})
+		second.hello(protocol.DeviceHello{Width: 64, Height: 32, Token: "mxd_ba9876543210_" + strings.Repeat("b2", 32)})
+		first.expectConfig(protocol.Config{Width: 128, Height: 64, Brightness: 128, TargetFPS: 15, StatusIntervalS: 10})
+		second.expectConfig(protocol.Config{Width: 64, Height: 32, Brightness: 255, TargetFPS: 1, StatusIntervalS: 10})
+		first.frame()
+		if pixels := second.frame(); !bytes.Equal(pixels, make([]byte, 64*32*3)) {
+			t.Error("the device without a scene is not black")
 		}
 	})
 }
 
 func TestReplacement(t *testing.T) {
-	options := testOptions()
+	device := alone()["a"]
 
-	t.Run("81-4 a new connection evicts the previous one with 0x08", func(t *testing.T) {
-		url, _ := startServer(t, options)
-		first := dial(t, url)
-		first.send(websocket.MessageBinary, validHello.Encode())
-		first.expectConfig(options.Config)
-		first.expectFrame(options.Config, 0)
-
-		second := dial(t, url)
-		second.send(websocket.MessageBinary, validHello.Encode())
-		second.expectConfig(options.Config)
-		first.expectError(protocol.CodeReplaced, true)
-		for sequence := range uint32(10) { // The end of the first does not affect it.
-			second.expectFrame(options.Config, sequence)
+	bubble(t, "81-4 89-8 a new connection evicts the previous one with 0x08", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		first := h.connect(device)
+		first.expectConfig(config(device, testFPS))
+		second := h.connect(device)
+		second.expectConfig(config(device, testFPS))
+		first.expectError(protocol.CodeReplaced)
+		for range 10 { // The end of the first does not affect it.
+			second.frame()
 		}
 	})
 
-	t.Run("81-4 a refused connection evicts nobody", func(t *testing.T) {
-		url, _ := startServer(t, options)
-		first := dial(t, url)
-		first.send(websocket.MessageBinary, validHello.Encode())
-		first.expectConfig(options.Config)
-
-		refused := validHello
-		refused.Token = "mxd_wrong"
-		second := dial(t, url)
-		second.send(websocket.MessageBinary, refused.Encode())
-		second.expectError(protocol.CodeAuthRefused, false)
-		for sequence := range uint32(10) {
-			first.expectFrame(options.Config, sequence)
+	bubble(t, "81-4 a refused connection evicts nobody", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		first := h.connect(device)
+		first.expectConfig(config(device, testFPS))
+		wrong := device
+		wrong.TokenHash = "wrong"
+		h.connect(wrong).expectError(protocol.CodeAuthRefused)
+		for range 10 {
+			first.frame()
 		}
 	})
 
-	t.Run("81-4 a client that stopped reading does not hold the next one back", func(t *testing.T) {
-		options := testOptions()
-		options.Config.Width, options.Config.Height = 256, 256
-		image := make([]byte, 256*256*3)
-		options.Render = func(int) []byte { return image }
-		url, _ := startServer(t, options)
-		hello := validHello
-		hello.Width, hello.Height = 256, 256
-
-		stuck := dial(t, url)
-		stuck.send(websocket.MessageBinary, hello.Encode())
-		stuck.expectConfig(options.Config)
-		time.Sleep(time.Second) // About 12 MB: more than the socket buffers.
-
-		next := dial(t, url)
-		next.send(websocket.MessageBinary, hello.Encode())
-		start := time.Now()
-		next.expectConfig(options.Config)
-		next.expectFrame(options.Config, 0)
-		if elapsed := time.Since(start); elapsed > writeTimeout/2 {
+	bubble(t, "81-4 a client that stopped reading does not hold the next one back", func(t *testing.T) {
+		h := startUnbuffered(t, testScenes, alone())
+		h.connect(device)
+		time.Sleep(time.Second)
+		opened := time.Now()
+		next := h.connect(device)
+		next.expectConfig(config(device, testFPS))
+		next.frame()
+		if elapsed := time.Since(opened); elapsed != 0 {
 			t.Errorf("first frame after %v", elapsed)
 		}
 	})
 }
 
-func TestPublishKeepsTheLatestFrame(t *testing.T) {
-	server := NewServer(testOptions())
-	current := server.register()
-	for frame := range 5 {
-		server.publish([]byte{byte(frame)})
+// A registry may arrive while the hash of the previous one is being verified.
+func TestRegistryChangedDuringVerification(t *testing.T) {
+	verifyOldFirst := func(h *harness, change func()) {
+		checked := h.server.Verify
+		first := true
+		h.server.Verify = func(ctx context.Context, secret, hash string) (bool, error) {
+			ok, err := checked(ctx, secret, hash)
+			if first {
+				first = false
+				change()
+			}
+			return ok, err
+		}
 	}
-	if got := <-current.frames; got[0] != 4 {
-		t.Errorf("pending frame = %d, want 4", got[0])
-	}
-	if len(current.frames) != 0 {
-		t.Error("more than one pending frame")
-	}
+
+	bubble(t, "89-8 a rotated credential does not open a session", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		verifyOldFirst(h, func() {
+			h.apply(testScenes, alone().with("a", func(d *registry.Device) { d.TokenHash = "rotated" }))
+		})
+		h.connect(alone()["a"]).expectError(protocol.CodeAuthRefused)
+	})
+
+	bubble(t, "89-8 a removed device does not open a session", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		verifyOldFirst(h, func() { h.apply(nil, nil) })
+		h.connect(alone()["a"]).expectError(protocol.CodeAuthRefused)
+	})
+
+	bubble(t, "89-8 any other change is taken into account", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		brighter := alone().with("a", func(d *registry.Device) { d.Brightness = 200 })
+		verifyOldFirst(h, func() { h.apply(testScenes, brighter) })
+		h.connect(alone()["a"]).expectConfig(config(brighter["a"], testFPS))
+	})
 }
 
-func TestRunKeepsPace(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		options := testOptions()
-		options.Config.TargetFPS = 50 // A whole number of milliseconds.
-		period := 20 * time.Millisecond
-		start := time.Now()
-		var frames []int
-		options.Render = func(frame int) []byte {
-			frames = append(frames, frame)
-			if late := time.Since(start) - time.Duration(frame)*period; late >= period {
-				t.Errorf("frame %d is %v late", frame, late)
-			}
-			if frame == 2 {
-				time.Sleep(period * 5 / 2)
-			}
-			return nil
+func TestApply(t *testing.T) {
+	device := alone()["a"]
+
+	for _, test := range []struct {
+		name    string
+		devices devices
+		code    uint8
+	}{
+		{"89-9 a removed device gets 0x09", nil, protocol.CodeRevoked},
+		{"89-9 a new hash gets 0x09", alone().with("a", func(d *registry.Device) { d.TokenHash = "new" }), protocol.CodeRevoked},
+		{"89-9 a new prefix gets 0x09", alone().with("a", func(d *registry.Device) { d.TokenPrefix = "new" }), protocol.CodeRevoked},
+		{"89-9 a new geometry gets 0x03", alone().with("a", func(d *registry.Device) { d.Width, d.Height = 6, 4 }), protocol.CodeGeometryMismatch},
+	} {
+		bubble(t, test.name, func(t *testing.T) {
+			h := start(t, testScenes, alone())
+			c := h.connect(device)
+			c.expectConfig(config(device, testFPS))
+			h.apply(testScenes, test.devices)
+			c.expectError(test.code)
+		})
+	}
+
+	bubble(t, "89-9 the new token of a rotated device is accepted", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		rotated := alone().with("a", func(d *registry.Device) { d.TokenPrefix, d.TokenHash = "new", "other" })
+		h.apply(testScenes, rotated)
+		h.connect(rotated["a"]).expectConfig(config(device, testFPS))
+		h.connect(device).expectError(protocol.CodeAuthRefused)
+	})
+
+	bubble(t, "89-9 a brightness change sends CONFIG only, the animation goes on", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		time.Sleep(10*testPeriod + testPeriod/2)
+		dimmer := alone().with("a", func(d *registry.Device) { d.Brightness = 0 })
+		h.apply(testScenes, dimmer)
+		c.expectNewConfig(config(dimmer["a"], testFPS))
+		if got := c.frame()[0]; got != 11 {
+			t.Errorf("next frame = %d, want 11", got)
 		}
-		ctx, cancel := context.WithTimeout(t.Context(), 7*period+period/2)
-		defer cancel()
-		NewServer(options).Run(ctx)
-		if want := []int{1, 2, 4, 5, 6, 7}; !slices.Equal(frames, want) {
+	})
+
+	bubble(t, "89-9 a cadence change sends CONFIG, then fewer frames", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		capped := alone().with("a", func(d *registry.Device) { d.MaxFPS = 10 })
+		h.apply(testScenes, capped)
+		c.expectNewConfig(config(capped["a"], 10))
+		first := c.frame()[0]
+		if second := c.frame()[0]; second-first != 5 {
+			t.Errorf("frames %d then %d, want 5 apart", first, second)
+		}
+	})
+
+	bubble(t, "89-9 another scene is shown at once, after its CONFIG", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		time.Sleep(time.Second)
+		changed := time.Now()
+		h.apply(scenes{"tiny": {Width: 3, Height: 2, TargetFPS: 25}}, alone().with("a", func(d *registry.Device) { d.SceneID = "tiny" }))
+		c.expectNewConfig(config(device, 25))
+		if got := c.frame()[0]; got != 0 {
+			t.Errorf("first frame = %d, from the scene that was left", got)
+		}
+		if elapsed := time.Since(changed); elapsed != 0 {
+			t.Errorf("shown after %v", elapsed)
+		}
+	})
+
+	bubble(t, "89-9 a pending frame of the scene that was left is not sent after the new CONFIG", func(t *testing.T) {
+		h := startUnbuffered(t, testScenes, alone())
+		var slow atomic.Bool
+		h.server.Render = func(width, height, frame int) []byte {
+			if slow.Load() {
+				time.Sleep(time.Second)
+			}
+			return testImage(width, height, frame)
+		}
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		time.Sleep(10*testPeriod + testPeriod/2) // Frame 0 is being sent, frame 10 is pending.
+		slow.Store(true)
+		h.apply(scenes{"small": {Width: 3, Height: 2, TargetFPS: 25}}, alone())
+		c.expectNewConfig(config(device, 25))
+		if got := c.frame()[0]; got != 0 {
+			t.Errorf("first frame = %d, from the scene that was left", got)
+		}
+	})
+
+	bubble(t, "89-9 a modified scene restarts without CONFIG when its cadence is the same", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		for range 10 {
+			c.frame()
+		}
+		h.apply(scenes{"small": {Version: 2, Width: 3, Height: 2, TargetFPS: testFPS}}, alone())
+		if got := c.frame()[0]; got != 0 {
+			t.Errorf("first frame = %d", got)
+		}
+	})
+
+	bubble(t, "89-9 a removed scene turns the screen black, once", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		h.apply(nil, alone().with("a", func(d *registry.Device) { d.SceneID = "" }))
+		c.expectNewConfig(config(device, 1))
+		if pixels := c.frame(); !bytes.Equal(pixels, make([]byte, len(pixels))) {
+			t.Error("not black")
+		}
+		if data, err := c.tryRead(time.Minute); err == nil {
+			t.Errorf("then received %x", data)
+		}
+	})
+
+	bubble(t, "89-6 the same registry again has no effect", func(t *testing.T) {
+		devices := alone()
+		black := registry.Device{TokenPrefix: "pb", TokenHash: "other", Width: 2, Height: 2, Brightness: 1}
+		devices["b"] = black
+		h := start(t, testScenes, devices)
+		a, b := h.connect(device), h.connect(black)
+		a.expectConfig(config(device, testFPS))
+		b.expectConfig(config(black, 1))
+		b.frame()
+		for i := range 20 {
+			h.apply(testScenes, devices)
+			if got := a.frame()[0]; got != byte(i) { // Neither CONFIG, nor a restart.
+				t.Fatalf("frame %d, want %d", got, i)
+			}
+		}
+		if data, err := b.tryRead(time.Minute); err == nil {
+			t.Errorf("the black device received %x", data)
+		}
+	})
+}
+
+func TestRendering(t *testing.T) {
+	bubble(t, "89-10 a scene is evaluated once for all its devices, expanded and capped for each", func(t *testing.T) {
+		same := registry.Device{TokenPrefix: "pa", TokenHash: "sa", Width: 3, Height: 2, SceneID: "small"}
+		large := registry.Device{TokenPrefix: "pb", TokenHash: "sb", Width: 6, Height: 4, SceneID: "small"}
+		capped := registry.Device{TokenPrefix: "pc", TokenHash: "sc", Width: 6, Height: 4, MaxFPS: 20, SceneID: "small"}
+		h := start(t, testScenes, devices{"a": same, "b": large, "c": capped})
+		a, b, c := h.connect(same), h.connect(large), h.connect(capped)
+		time.Sleep(12*testPeriod + testPeriod/2)
+		synctest.Wait()
+
+		evaluations := h.takeEvaluations()
+		for i, got := range evaluations {
+			if want := (evaluation{3, 2, i}); got != want {
+				t.Errorf("evaluation %d = %+v, want %+v", i, got, want)
+			}
+		}
+		if len(evaluations) != 13 {
+			t.Errorf("%d evaluations, want 13", len(evaluations))
+		}
+
+		a.expectConfig(config(same, testFPS))
+		b.expectConfig(config(large, testFPS))
+		c.expectConfig(config(capped, 17)) // One frame out of 3.
+		for frame := range 13 {
+			small := testImage(3, 2, frame)
+			if got := a.frame(); !bytes.Equal(got, small) {
+				t.Fatalf("frame %d at scale 1 = %v", frame, got)
+			}
+			enlarged := b.frame()
+			for y := range 4 {
+				for x := range 6 {
+					got := enlarged[protocol.PixelOffset(6, x, y):][:3]
+					want := small[protocol.PixelOffset(3, x/2, y/2):][:3]
+					if !bytes.Equal(got, want) {
+						t.Fatalf("frame %d, pixel (%d, %d) = %v, want %v", frame, x, y, got, want)
+					}
+				}
+			}
+			if frame%3 == 0 {
+				if got := c.frame(); !bytes.Equal(got, enlarged) {
+					t.Fatalf("capped device: frame %d, want %d", got[0], frame)
+				}
+			}
+		}
+	})
+
+	bubble(t, "89-10 a device that joins gets the current frame at once, without another evaluation", func(t *testing.T) {
+		devices := alone()
+		late := registry.Device{TokenPrefix: "pb", TokenHash: "sb", Width: 6, Height: 4, MaxFPS: 1, SceneID: "small"}
+		devices["b"] = late
+		h := start(t, testScenes, devices)
+		h.connect(devices["a"])
+		time.Sleep(7*testPeriod + testPeriod/2)
+		synctest.Wait()
+		h.takeEvaluations()
+		joined := time.Now()
+		c := h.connect(late)
+		c.expectConfig(config(late, 1))
+		if got := c.frame()[0]; got != 7 || time.Since(joined) != 0 {
+			t.Errorf("frame %d after %v, want 7 at once", got, time.Since(joined))
+		}
+		if got := h.takeEvaluations(); len(got) != 0 {
+			t.Errorf("evaluated again: %v", got)
+		}
+	})
+
+	bubble(t, "89-10 a scene no connected device shows is not evaluated", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		time.Sleep(time.Second)
+		if got := h.takeEvaluations(); len(got) != 0 {
+			t.Errorf("before any connection: %v", got)
+		}
+		c := h.connect(alone()["a"])
+		c.expectConfig(config(alone()["a"], testFPS))
+		c.frame()
+		c.conn.CloseNow()
+		synctest.Wait()
+		h.takeEvaluations()
+		time.Sleep(time.Second)
+		if got := h.takeEvaluations(); len(got) != 0 {
+			t.Errorf("after the last one: %v", got)
+		}
+	})
+
+	bubble(t, "89-10 a scene that does not fit leaves the device black, and is logged once", func(t *testing.T) {
+		device := registry.Device{TokenPrefix: "pa", TokenHash: "sa", Width: 6, Height: 2, SceneID: "small"}
+		h := start(t, testScenes, devices{"a": device})
+		c := h.connect(device)
+		c.expectConfig(config(device, 1))
+		if pixels := c.frame(); !bytes.Equal(pixels, make([]byte, len(pixels))) {
+			t.Error("not black")
+		}
+		h.apply(testScenes, devices{"a": device})
+		if got := h.logged("scene refused"); got != 1 {
+			t.Errorf("logged %d times", got)
+		}
+	})
+
+	bubble(t, "a slow device skips to the latest frame, and delays no other", func(t *testing.T) {
+		devices := alone()
+		other := registry.Device{TokenPrefix: "pb", TokenHash: "sb", Width: 3, Height: 2, SceneID: "small"}
+		devices["b"] = other
+		h := startUnbuffered(t, testScenes, devices)
+		slow, fast := h.connect(devices["a"]), h.connect(other)
+		slow.expectConfig(config(devices["a"], testFPS))
+		fast.expectConfig(config(other, testFPS))
+		for frame := range 100 {
+			if got := fast.frame()[0]; got != byte(frame) {
+				t.Fatalf("fast device: frame %d, want %d", got, frame)
+			}
+		}
+		slow.frame() // The one whose sending was blocked.
+		if got := slow.frame()[0]; got < 99 {
+			t.Errorf("slow device: frame %d, want the latest", got)
+		}
+	})
+
+	bubble(t, "a late loop skips frames and keeps pace", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		var frames []int
+		h.server.Render = func(width, height, frame int) []byte {
+			frames = append(frames, frame)
+			if frame == 2 {
+				time.Sleep(testPeriod * 5 / 2)
+			}
+			return testImage(width, height, frame)
+		}
+		h.connect(alone()["a"])
+		time.Sleep(7*testPeriod + testPeriod/2)
+		synctest.Wait()
+		if want := []int{0, 1, 2, 4, 5, 6, 7}; !slices.Equal(frames, want) {
 			t.Errorf("frames = %v, want %v", frames, want)
 		}
 	})
 }
 
+// closeWithin fails if Close takes longer. What it leaves running fails the bubble.
+func (h *harness) closeWithin(limit time.Duration) {
+	h.Helper()
+	started := time.Now()
+	h.server.Close()
+	if elapsed := time.Since(started); elapsed > limit {
+		h.Errorf("stopped after %v", elapsed)
+	}
+	h.takeEvaluations()
+	time.Sleep(time.Second)
+	if got := h.takeEvaluations(); len(got) != 0 {
+		h.Errorf("still rendering: %v", got)
+	}
+}
+
 func TestShutdown(t *testing.T) {
-	options := testOptions()
-	url, stop := startServer(t, options)
+	device := alone()["a"]
 
-	streaming := dial(t, url)
-	streaming.send(websocket.MessageBinary, validHello.Encode())
-	streaming.expectConfig(options.Config)
-	silent := dial(t, url)
+	bubble(t, "the devices are told, authenticated or not", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		streaming, silent := h.connect(device), h.dial()
+		streaming.expectConfig(config(device, testFPS))
+		go h.server.Close()
+		streaming.expectGoingAway()
+		silent.expectGoingAway()
+		h.closeWithin(0)
+	})
 
-	// Close waits for the answer of the clients, which only comes if they read.
-	closed := make(chan struct{})
-	go func() {
-		defer close(closed)
-		silent.conn.Read(silent.ctx)
-	}()
-	go stop()
-	streaming.expectClosed(websocket.StatusGoingAway)
-	<-closed
+	bubble(t, "a device that does not read is cut", func(t *testing.T) {
+		h := startUnbuffered(t, testScenes, alone())
+		h.connect(device)
+		time.Sleep(time.Second)
+		h.closeWithin(writeTimeout + closeTimeout)
+	})
 
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		stacks := make([]byte, 1<<20)
-		stacks = stacks[:runtime.Stack(stacks, true)]
-		if !strings.Contains(string(stacks), "device.(*Server)") && !strings.Contains(string(stacks), "device.readMessages") {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("goroutines left behind:\n%s", stacks)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func TestShutdownDuringAWrite(t *testing.T) {
-	options := testOptions()
-	options.Config.Width, options.Config.Height = 256, 256
-	image := make([]byte, 256*256*3)
-	options.Render = func(int) []byte { return image }
-	url, stop := startServer(t, options)
-	hello := validHello
-	hello.Width, hello.Height = 256, 256
-
-	c := dial(t, url)
-	c.send(websocket.MessageBinary, hello.Encode())
-	c.expectConfig(options.Config)
-	time.Sleep(time.Second) // About 12 MB: the server is blocked in a write.
-	go stop()
-	time.Sleep(100 * time.Millisecond)
-	c.expectClosed(websocket.StatusGoingAway)
-}
-
-// The library waits without any limit for the rest of a message that was
-// started, when it closes a connection.
-func TestShutdownWithAnUnfinishedMessage(t *testing.T) {
-	url, stop := startServer(t, testOptions())
-	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	fmt.Fprint(conn, "GET / HTTP/1.1\r\nHost: renderer\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"+
-		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
-	// A masked binary message of 2000 bytes, of which 1025 are sent.
-	conn.Write(append([]byte{0x82, 0x80 | 126, 2000 >> 8, 2000 & 0xFF, 0, 0, 0, 0}, make([]byte, maxMessageSize+1)...))
-
-	// The close frame, with status 1008, shows the server is waiting for the rest.
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	var received []byte
-	for !bytes.Contains(received, []byte{1008 >> 8, 1008 & 0xFF}) {
-		b := make([]byte, 1024)
-		n, err := conn.Read(b)
+	// The library waits without any limit for the rest of a message that was
+	// started, when it closes a connection.
+	bubble(t, "a message left unfinished does not hold it back", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		c := h.connect(device)
+		c.expectConfig(config(device, testFPS))
+		writer, err := c.conn.Writer(context.Background(), websocket.MessageBinary)
 		if err != nil {
 			t.Fatal(err)
 		}
-		received = append(received, b[:n]...)
-	}
-	stop() // Fails if the server does not stop.
+		if _, err := writer.Write(make([]byte, 8*maxMessageSize)); err != nil { // Flushed in part.
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		h.closeWithin(closeTimeout)
+	})
+
+	bubble(t, "nothing is accepted afterwards", func(t *testing.T) {
+		h := start(t, testScenes, alone())
+		h.server.Close()
+		h.apply(testScenes, alone())
+		response, err := (&http.Client{Transport: h.transport}).Get("http://renderer.example.com/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusServiceUnavailable {
+			t.Error(fmt.Sprint("status ", response.StatusCode))
+		}
+	})
 }
