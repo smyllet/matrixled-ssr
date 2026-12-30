@@ -79,35 +79,18 @@ Le dernier registre et la date du dernier contact sont écrits dans `RENDERER_ST
 
 ## Ce que la scène doit montrer
 
-Ses textes, sur un fond noir. Un device sans scène est noir, comme une scène sans nœud : c'est le cas de celles que crée le
-dashboard, qui n'a pas encore d'éditeur.
+Ses textes, sur un fond noir. Un device sans scène est noir, comme une scène sans texte.
 
-Pour créer une scène avec du texte, se connecter au dashboard et exécuter dans la console du navigateur :
+Pour l'essayer, créer dans le dashboard une scène de 64×32 à 30 FPS, l'assigner au device, cliquer sur « Modifier les
+textes » dans la liste des scènes et enregistrer ces deux textes :
 
-```js
-await fetch('/api/v1/scenes', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    name: 'Textes',
-    width: 64,
-    height: 32,
-    targetFps: 30,
-    config: {
-      version: 1,
-      nodes: [
-        { type: 'text', text: 'Cœur', x: 0, y: 0, color: '#40d0ff' },
-        { type: 'text', text: 'Été à Nîmes', x: 64, y: 16, color: '#ffb020', scroll: { direction: 'left', speed: 20 } },
-      ],
-    },
-  }),
-}).then((response) => response.json())
-```
+| Contenu | Position | Couleur | Taille | Mouvement | Vitesse |
+|---------|----------|---------|--------|-----------|---------|
+| Cœur | 0, 0 | `#40d0ff` | Moyenne | Fixe | |
+| Été à Nîmes | 64, 16 | `#ffb020` | Moyenne | Défile vers la gauche | 20 |
 
-Puis assigner la scène au device dans le dashboard. Il doit montrer « Cœur » en bleu clair, immobile en haut à gauche, et
-« Été à Nîmes » en orange, qui entre par la droite, sort par la gauche et revient toutes les 6,5 s.
-
-`PATCH /api/v1/scenes/<id>`, avec le même `config`, modifie une scène existante. Les champs sont décrits dans
+Le device doit montrer « Cœur » en bleu clair, immobile en haut à gauche, et « Été à Nîmes » en orange, qui entre par la
+droite, sort par la gauche et revient toutes les 6,5 s. Les champs sont décrits dans
 [DATA-MODEL.md](../docs/DATA-MODEL.md#le-nœud-text).
 
 Une scène dont le renderer ne sait pas dessiner le `config` est noire, et le journal affiche `scene refused` avec la raison.

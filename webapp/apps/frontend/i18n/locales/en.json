@@ -101,9 +101,68 @@
       },
       "actions": {
         "create": "New scene",
+        "texts": "Edit the texts",
         "edit": "Edit",
         "delete": "Delete"
       }
+    },
+    "sceneEditor": {
+      "title": "Texts of {name}",
+      "geometry": "{width} × {height} px",
+      "description": "Texts are drawn in the order of the list: the last one is on top. Open the simulator to see the result.",
+      "loadFailure": {
+        "title": "The scene could not be loaded",
+        "description": "Check your connection, then try again.",
+        "retry": "Try again"
+      },
+      "missing": {
+        "title": "Scene not found",
+        "description": "It may have been deleted.",
+        "action": "Go to scenes"
+      },
+      "empty": {
+        "title": "No text",
+        "description": "This scene is black. Add a text to it."
+      },
+      "text": {
+        "title": "Text {position}",
+        "moveUp": "Move text {position} up",
+        "moveDown": "Move text {position} down",
+        "remove": "Delete text {position}"
+      },
+      "fields": {
+        "text": "Content",
+        "x": "Horizontal position (px)",
+        "y": "Vertical position (px)",
+        "color": "Color",
+        "colorPicker": "Pick a color",
+        "size": "Size",
+        "scroll": "Motion",
+        "speed": "Speed (px/s)"
+      },
+      "size": {
+        "small": "Small (5 × 8)",
+        "medium": "Medium (6 × 13)",
+        "large": "Large (10 × 20)"
+      },
+      "scroll": {
+        "fixed": "Still",
+        "left": "Scrolls left",
+        "right": "Scrolls right"
+      },
+      "validation": {
+        "textCharacters": "The text must fit on one line, without control characters",
+        "color": "Enter a color such as #ffb020"
+      },
+      "failure": {
+        "title": "The texts were not saved",
+        "fieldsDescription": "Correct the fields marked in red, then save again.",
+        "missingDescription": "This scene was not found: it may have been deleted. What you typed is still here, but it can no longer be saved.",
+        "unknownDescription": "An unknown error occurred while trying to save the texts. What you typed is still here: try again later."
+      },
+      "add": "Add a text",
+      "submit": "Save",
+      "saved": "Texts saved"
     },
     "simulator": {
       "title": "Simulator",
@@ -222,6 +281,7 @@
     "devices": "Devices",
     "renderers": "Renderers",
     "scenes": "Scenes",
+    "sceneTexts": "Texts",
     "simulator": "Simulator"
   },
   "app": {

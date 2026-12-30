@@ -423,6 +423,41 @@ test.group('Registry sync', () => {
     )
   })
 
+  test('108-1 sends the texts saved on a displayed scene to its connected renderer', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    const { devices, scenes } = await services()
+    const user = await createUser()
+    const { messages } = await online(cleanup)
+    const scene = await scenes.createScene({ name: 'Clock', ...GEOMETRY, userId: user.id })
+    await devices.createDevice({
+      name: 'Kitchen',
+      ...GEOMETRY,
+      sceneId: scene.id,
+      userId: user.id,
+    })
+
+    const node = {
+      type: 'text',
+      text: 'Été à Nîmes',
+      x: 64,
+      y: 16,
+      color: '#ffb020',
+      size: 'medium',
+      scroll: { direction: 'left', speed: 20 },
+    }
+    const response = await client
+      .patch(`/api/v1/scenes/${scene.id}`)
+      .json({ config: { version: 1, nodes: [node] } })
+      .loginAs(user)
+
+    response.assertStatus(200)
+    await lastRegistry(messages, ({ scenes: [sent] }) => sent?.version === 2)
+    assert.deepEqual(messages.at(-1)!.payload.scenes[0].config, { version: 1, nodes: [node] })
+  })
+
   test('89-4 saves a scene and its new version together, or neither', async ({ assert }) => {
     const { scenes } = await services()
     const user = await createUser()
