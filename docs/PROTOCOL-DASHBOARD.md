@@ -140,6 +140,9 @@ Un `401` sur un abonnement signifie une session expirée, et redirige vers la pa
 connectés au **même** process. Derrière un répartiteur de charge, une partie des clients ne recevrait rien, et
 **silencieusement** — leur flux resterait ouvert. Voir [ADR-0022](adr/0022-notifications-dashboard-par-sse.md).
 
+**Arrêt de la plateforme.** Les flux ouverts sont coupés au début de l'arrêt, après les connexions de contrôle : le serveur
+HTTP attend la fin de chaque connexion pour s'arrêter, et un flux n'en a pas.
+
 **Reverse proxy.** La réponse porte déjà `X-Accel-Buffering: no`, ce qui suffit à désactiver la mise en tampon
 des proxys qui l'honorent. La **compression**, en revanche, doit être désactivée sur `__transmit/events` : un
 flux sans fin compressé n'est jamais vidé, et les messages restent dans le tampon du compresseur.

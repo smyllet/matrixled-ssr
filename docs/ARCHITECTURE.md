@@ -87,6 +87,18 @@ réduites à un identifiant : le dashboard relit ensuite la ressource par l'API 
 | Renderer — WebSocket device | 8889 | Devices du réseau |
 | PostgreSQL (développement) | 5433 | Adonis uniquement |
 
+Ce sont les ports de développement. En production (`docker/compose.production.yml`), **aucun n'est publié** : un reverse
+proxy donne à tous un seul nom de domaine, en HTTPS.
+
+| Adresse publique | Servie par |
+|------------------|------------|
+| `wss://<domaine>/device-stream` | le renderer par défaut, qui ignore le chemin |
+| `https://<domaine>/` et le reste, dont `/api`, `/__transmit` et le canal de contrôle | AdonisJS, port 3333 |
+
+AdonisJS y sert aussi le dashboard, généré en fichiers statiques : il n'y a pas de serveur Nuxt en production. Un chemin
+inconnu y reçoit la page du dashboard, qui affiche la route demandée, sauf sous `/api`, `/__transmit` et `/health`, où il
+reste un `404` JSON.
+
 Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre sert à ses devices.
 
 ## Démarrage d'un device
