@@ -1,0 +1,90 @@
+# MatrixLED on one server, behind a Traefik that already runs there. It can be
+# pasted as is in a Portainer stack: every value comes from a variable, and no
+# file of the repository is mounted.
+name: matrixled
+
+services:
+  matrixled-webapp:
+    image: ghcr.io/smyllet/matrixled-ssr/webapp:${MATRIXLED_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      matrixled-postgres:
+        condition: service_healthy
+    environment:
+      APP_KEY: ${APP_KEY:?generate one with openssl rand -hex 32}
+      APP_URL: https://${MATRIXLED_DOMAIN:?domain name of the dashboard}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+      PLATFORM_RENDERER_TOKEN: ${PLATFORM_RENDERER_TOKEN:?mxr_<12 hex digits>_<64 hex digits>}
+      DB_HOST: matrixled-postgres
+      DB_PORT: 5432
+      DB_USER: matrixled
+      DB_PASSWORD: ${DB_PASSWORD:?password of the database}
+      DB_DATABASE: matrixled
+    networks: [default, traefik]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
+      traefik.http.routers.matrixled-webapp.rule: Host(`${MATRIXLED_DOMAIN}`)
+      traefik.http.routers.matrixled-webapp.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.matrixled-webapp.tls: 'true'
+      traefik.http.routers.matrixled-webapp.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.matrixled-webapp.service: matrixled-webapp
+      traefik.http.services.matrixled-webapp.loadbalancer.server.port: '3333'
+
+  matrixled-renderer:
+    image: ghcr.io/smyllet/matrixled-ssr/renderer:${MATRIXLED_VERSION:-latest}
+    restart: unless-stopped
+    # Its token is only known once the webapp has started.
+    depends_on:
+      matrixled-webapp:
+        condition: service_healthy
+    environment:
+      RENDERER_PLATFORM_URL: http://matrixled-webapp:3333
+      RENDERER_TOKEN: ${PLATFORM_RENDERER_TOKEN}
+      RENDERER_ENDPOINTS: wss://${MATRIXLED_DOMAIN}/device-stream
+    volumes:
+      - renderer-state:/var/lib/matrixled-renderer
+    networks: [default, traefik]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
+      # Wins over the rule of the webapp: Traefik tries the longest one first.
+      traefik.http.routers.matrixled-renderer.rule: Host(`${MATRIXLED_DOMAIN}`) && Path(`/device-stream`)
+      traefik.http.routers.matrixled-renderer.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.matrixled-renderer.tls: 'true'
+      traefik.http.routers.matrixled-renderer.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.matrixled-renderer.service: matrixled-renderer
+      traefik.http.services.matrixled-renderer.loadbalancer.server.port: '8889'
+
+  matrixled-postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    # Leaves PostgreSQL the time to write its last checkpoint.
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_USER: matrixled
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: matrixled
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the temporary server that creates the database only listens on
+      # its socket, and would look ready.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'matrixled', '-d', 'matrixled']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 1m
+      start_interval: 1s
+
+networks:
+  # The names of the services are visible to every application of this network,
+  # hence their prefix. PostgreSQL stays out of it.
+  traefik:
+    name: ${TRAEFIK_NETWORK:-traefik}
+    external: true
+
+volumes:
+  postgres-data:
+  renderer-state:

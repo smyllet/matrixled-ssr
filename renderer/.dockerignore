@@ -1,0 +1,7 @@
+/renderer
+**/*_test.go
+**/*.md
+Dockerfile
+.dockerignore
+**/.env
+**/.env.*
