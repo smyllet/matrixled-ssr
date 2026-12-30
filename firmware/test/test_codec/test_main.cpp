@@ -10,13 +10,13 @@ void setUp() {}
 void tearDown() {}
 
 // Runs every vector of a file through its decoder, accepted and rejected alike.
-static void runDecoder(const char *file,
+static void runDecoder(const std::string &criterion, const char *file,
                        std::function<Reject(const std::vector<uint8_t> &, JsonObject)> decode) {
   JsonDocument document = loadVectors(file);
   const std::string message = document["message"];
   for (JsonObject vector : document["vectors"].as<JsonArray>()) {
     const std::string name = vector["name"];
-    runVectorTest("85-1 decodes or rejects " + message + " - " + name, [&] {
+    runVectorTest(criterion + " decodes or rejects " + message + " - " + name, [&] {
       const char *expected = vector["reject"] | "none";
       const Reject actual = decode(fromHex(vector["hex"]), vector);
       TEST_ASSERT_EQUAL_STRING(expected, rejectName(actual));
@@ -63,6 +63,29 @@ static Reject checkFullFrame(const std::vector<uint8_t> &bytes, JsonObject vecto
     }
   }
   TEST_ASSERT_EQUAL_PTR(bytes.data() + bytes.size(), pixel);
+  return reason;
+}
+
+static Reject checkDeltaFrame(const std::vector<uint8_t> &bytes, JsonObject vector) {
+  DeltaFrame frame;
+  const Reject reason =
+      decodeDeltaFrame(bytes.data(), bytes.size(), vector["negotiated"]["width"],
+                       vector["negotiated"]["height"], frame);
+  if (reason != Reject::None) return reason;
+
+  JsonObject fields = vector["fields"];
+  TEST_ASSERT_FALSE(fields.isNull());
+  TEST_ASSERT_EQUAL_UINT32(fields["sequence"], frame.sequence);
+  const JsonArray entries = fields["entries"];
+  TEST_ASSERT_EQUAL(entries.size(), frame.count);
+  uint16_t position = 0;
+  for (JsonObject expected : entries) {
+    const DeltaEntry entry = deltaEntry(frame, position++);
+    TEST_ASSERT_EQUAL_UINT16(expected["index"], entry.index);
+    TEST_ASSERT_EQUAL_UINT8(expected["r"], entry.rgb[0]);
+    TEST_ASSERT_EQUAL_UINT8(expected["g"], entry.rgb[1]);
+    TEST_ASSERT_EQUAL_UINT8(expected["b"], entry.rgb[2]);
+  }
   return reason;
 }
 
@@ -119,9 +142,10 @@ static void test_refuses_to_encode_past_the_buffer() {
 
 int main() {
   UNITY_BEGIN();
-  runDecoder("config.json", checkConfig);
-  runDecoder("full_frame.json", checkFullFrame);
-  runDecoder("error.json", checkError);
+  runDecoder("85-1", "config.json", checkConfig);
+  runDecoder("85-1", "full_frame.json", checkFullFrame);
+  runDecoder("40-1", "delta_frame.json", checkDeltaFrame);
+  runDecoder("85-1", "error.json", checkError);
   runEncoder();
   RUN_TEST(test_refuses_a_token_the_protocol_cannot_carry);
   RUN_TEST(test_refuses_to_encode_past_the_buffer);

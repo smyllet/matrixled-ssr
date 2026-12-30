@@ -2,8 +2,8 @@
 import { useIntervalFn } from '@vueuse/core'
 import type { DeviceConfig, FullFrame } from '@/lib/simulator/codec'
 import { ERROR_NAMES } from '@/lib/simulator/codec'
-import type { SessionError, SessionPhase } from '@/lib/simulator/session'
-import { DeviceSession } from '@/lib/simulator/session'
+import type { ConnectionError, ConnectionPhase } from '@/lib/simulator/connection'
+import { SimulatorConnection, simulatorsOf } from '@/lib/simulator/connection'
 
 definePageMeta({
   breadcrumb: [{ label: 'nav.platform' }, { label: 'nav.simulator', to: '/simulator' }],
@@ -16,65 +16,111 @@ const RATE_SAMPLES = 8
 
 const { t } = useI18n()
 
-const settings = useSimulatorSettings()
+const { $api } = useNuxtApp()
+const { apiUrl } = useRuntimeConfig().public
 
-const phase = ref<SessionPhase>('disconnected')
+const { data: devices, pending, refresh } = useDevices()
+
+const simulators = computed(() => simulatorsOf(devices.value ?? []))
+const selectedId = ref<string>()
+const selected = computed(() => simulators.value.find(({ id }) => id === selectedId.value))
+
+const phase = ref<ConnectionPhase>('disconnected')
 const config = shallowRef<DeviceConfig | null>(null)
-const error = shallowRef<SessionError | null>(null)
+const error = shallowRef<ConnectionError | null>(null)
 const lastSequence = ref<number | null>(null)
 const receivedFps = ref<number | null>(null)
 
 const canvas = useTemplateRef('canvas')
 
 /**
- * Neither the session nor the image is reactive: thirty frames a second go
+ * A device that leaves the list keeps its session until the renderer ends it,
+ * and the reason stays on screen until another device is picked.
+ */
+watch(
+  [simulators, phase, error],
+  () => {
+    if (phase.value === 'disconnected' && !error.value && !selected.value) {
+      selectedId.value = simulators.value[0]?.id
+    }
+  },
+  { immediate: true }
+)
+
+/** Another device: its predecessor's session, image and figures all go. */
+watch(selectedId, stop, { flush: 'post' })
+
+/**
+ * Neither the connection nor the image is reactive: thirty frames a second go
  * straight to the canvas, and the counters are sampled apart.
  */
-let session: DeviceSession | null = null
+let connection: SimulatorConnection | null = null
 let image: ImageData | null = null
 let samples: { time: number; frames: number }[] = []
 
 const counters = useIntervalFn(refreshCounters, COUNTERS_INTERVAL_MS, { immediate: false })
 
 function connect() {
-  if (!settings) return
+  const device = selected.value
+  if (!device) return
+
+  stop()
+
+  connection = new SimulatorConnection({
+    rotate: () => $api.request('devices.credential', { params: { id: device.id } }).safe(),
+    bootstrapUrl: apiUrl.replace(/\/$/, '') + $api.getRoute('device.bootstrap', {}).url,
+    pageProtocol: window.location.protocol,
+    onChange: refreshState,
+    onFrame: draw,
+  })
+  void connection.connect()
+}
+
+/** Back to a blank panel of the selected device. */
+function stop() {
+  disconnect()
+  connection = null
+  refreshState()
 
   image = null
-  canvas.value?.getContext('2d')?.clearRect(0, 0, canvas.value.width, canvas.value.height)
-  samples = []
-  receivedFps.value = null
+  if (canvas.value && selected.value) {
+    // Setting the size also clears the canvas.
+    canvas.value.width = selected.value.width
+    canvas.value.height = selected.value.height
+  }
+}
 
-  session = new DeviceSession({ ...settings, onChange: refreshState, onFrame: draw })
-  session.connect()
+function disconnect() {
+  connection?.disconnect()
+  refreshState()
 }
 
 function toggle() {
   if (phase.value === 'disconnected') connect()
-  else session?.disconnect()
+  else disconnect()
 }
 
 function refreshState() {
-  if (!session) return
+  phase.value = connection?.phase ?? 'disconnected'
+  config.value = connection?.config ?? null
+  error.value = connection?.error ?? null
+  lastSequence.value = connection?.lastSequence ?? null
 
-  phase.value = session.phase
-  config.value = session.config
-  error.value = session.error
-  lastSequence.value = session.lastSequence
-
-  if (session.phase === 'connected') {
+  if (phase.value === 'connected') {
     if (!counters.isActive.value) counters.resume()
   } else {
     counters.pause()
+    samples = []
     receivedFps.value = null
   }
 }
 
 function refreshCounters() {
-  if (!session) return
+  if (!connection) return
 
-  lastSequence.value = session.lastSequence
+  lastSequence.value = connection.lastSequence
 
-  const newest = { time: performance.now(), frames: session.framesReceived }
+  const newest = { time: performance.now(), frames: connection.framesReceived }
   samples.push(newest)
   if (samples.length > RATE_SAMPLES + 1) samples.shift()
 
@@ -138,8 +184,15 @@ const errorDescription = computed(() => {
   switch (error.value?.kind) {
     case undefined:
       return ''
-    case 'refused':
-      return error.value.message
+    case 'refused': {
+      const name = ERROR_NAMES[error.value.code]
+
+      return name === 'authenticationRefused' || name === 'unknownDevice'
+        ? t(`pages.simulator.errors.${name}`)
+        : error.value.message
+    }
+    case 'noUsableUrl':
+      return t(`pages.simulator.errors.noUsableUrl.causes.${error.value.cause}`)
     case 'invalidMessage':
       return t(`pages.simulator.errors.invalidMessage.reasons.${error.value.reason}`)
     case 'closed':
@@ -149,7 +202,14 @@ const errorDescription = computed(() => {
   }
 })
 
-onBeforeUnmount(() => session?.disconnect())
+const errorUrls = computed(() => (error.value && 'urls' in error.value ? error.value.urls : []))
+
+onMounted(stop)
+
+onBeforeUnmount(() => {
+  connection?.disconnect()
+  counters.pause()
+})
 </script>
 
 <template>
@@ -159,14 +219,14 @@ onBeforeUnmount(() => session?.disconnect())
         <h2 class="text-2xl font-semibold tracking-tight">
           {{ t('pages.simulator.title') }}
         </h2>
-        <UiSpinner v-if="phase === 'connecting' || phase === 'handshake'" />
-        <span v-if="settings" class="text-md text-gray-500" role="status">
+        <UiSpinner v-if="phase !== 'disconnected' && phase !== 'connected'" />
+        <span v-if="selected" class="text-md text-gray-500" role="status">
           {{ t(`pages.simulator.phase.${phase}`) }}
         </span>
       </div>
       <!-- A single button: two of them would lose the keyboard focus on each change. -->
       <UiButton
-        v-if="settings"
+        v-if="selected || phase !== 'disconnected'"
         :variant="phase === 'disconnected' ? 'default' : 'outline'"
         @click="toggle"
       >
@@ -174,32 +234,72 @@ onBeforeUnmount(() => session?.disconnect())
       </UiButton>
     </div>
 
-    <UiAlert v-if="!settings">
-      <UiAlertTitle>{{ t('pages.simulator.notConfigured.title') }}</UiAlertTitle>
-      <UiAlertDescription>
-        <p>{{ t('pages.simulator.notConfigured.description') }}</p>
-        <ul class="font-mono text-xs break-all">
-          <li>NUXT_PUBLIC_SIMULATOR_RENDERER_URL</li>
-          <li>NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN</li>
+    <UiAlert v-if="error" variant="destructive">
+      <UiAlertTitle class="line-clamp-none">{{ errorTitle }}</UiAlertTitle>
+      <UiAlertDescription class="break-words">
+        <p>{{ errorDescription }}</p>
+        <p v-if="error.kind === 'unreachable' && error.secure">
+          {{ t('pages.simulator.errors.unreachable.certificate') }}
+        </p>
+        <ul v-if="errorUrls.length > 0" class="font-mono text-xs break-all">
+          <li v-for="url in errorUrls" :key="url">{{ url }}</li>
         </ul>
-        <p>{{ t('pages.simulator.notConfigured.localOnly') }}</p>
+      </UiAlertDescription>
+    </UiAlert>
+
+    <UiSpinner v-if="devices === undefined" />
+
+    <UiAlert v-else-if="devices === null" variant="destructive">
+      <UiAlertTitle class="line-clamp-none">
+        {{ t('pages.simulator.loadFailed.title') }}
+      </UiAlertTitle>
+      <UiAlertDescription>
+        <p>{{ t('pages.simulator.loadFailed.description') }}</p>
+        <UiButton variant="outline" class="mt-2" :disabled="pending" @click="refresh()">
+          <UiSpinner v-if="pending" />
+          {{ t('pages.simulator.loadFailed.action') }}
+        </UiButton>
+      </UiAlertDescription>
+    </UiAlert>
+
+    <UiAlert v-else-if="simulators.length === 0 && phase === 'disconnected'">
+      <UiAlertTitle>{{ t('pages.simulator.empty.title') }}</UiAlertTitle>
+      <UiAlertDescription>
+        <p>{{ t('pages.simulator.empty.description') }}</p>
+        <UiButton as-child variant="outline" class="mt-2">
+          <NuxtLink to="/">{{ t('pages.simulator.empty.action') }}</NuxtLink>
+        </UiButton>
       </UiAlertDescription>
     </UiAlert>
 
     <template v-else>
-      <UiAlert v-if="error" variant="destructive">
-        <UiAlertTitle class="line-clamp-none">{{ errorTitle }}</UiAlertTitle>
-        <UiAlertDescription class="break-words">{{ errorDescription }}</UiAlertDescription>
-      </UiAlert>
+      <div class="grid gap-2">
+        <UiLabel for="simulator-device">{{ t('pages.simulator.device.label') }}</UiLabel>
+        <UiSelect v-model="selectedId">
+          <UiSelectTrigger
+            id="simulator-device"
+            class="w-full cursor-pointer sm:w-80"
+            aria-describedby="simulator-device-hint"
+          >
+            <UiSelectValue :placeholder="t('pages.simulator.device.placeholder')" />
+          </UiSelectTrigger>
+          <UiSelectContent>
+            <UiSelectItem v-for="device in simulators" :key="device.id" :value="device.id">
+              {{ device.name }} ({{ device.width }} x {{ device.height }})
+            </UiSelectItem>
+          </UiSelectContent>
+        </UiSelect>
+        <p id="simulator-device-hint" class="text-sm text-muted-foreground">
+          {{ t('pages.simulator.device.hint') }}
+        </p>
+      </div>
 
       <!-- The last image stays after a disconnection, dimmed: it is no longer live. -->
       <canvas
         ref="canvas"
-        width="64"
-        height="32"
         role="img"
         :aria-label="t('pages.simulator.canvas')"
-        class="h-auto w-full rounded-md bg-black [image-rendering:pixelated]"
+        class="h-auto max-h-[70svh] w-full rounded-md bg-black object-contain [image-rendering:pixelated]"
         :class="{ 'opacity-50': phase !== 'connected' }"
       />
 

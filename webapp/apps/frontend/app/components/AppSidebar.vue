@@ -11,8 +11,6 @@ const { t } = useI18n()
 
 const { data: user } = useCurrentUser()
 
-const simulatorSettings = useSimulatorSettings()
-
 const data = computed(() => ({
   user: user.value,
   navMain: [
@@ -31,9 +29,11 @@ const data = computed(() => ({
       url: '/renderers',
       icon: Server,
     },
-    ...(simulatorSettings
-      ? [{ title: t('nav.simulator'), url: '/simulator', icon: MonitorPlay }]
-      : []),
+    {
+      title: t('nav.simulator'),
+      url: '/simulator',
+      icon: MonitorPlay,
+    },
   ],
 }))
 </script>

@@ -69,6 +69,13 @@ export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
 let rendererControl: RendererControl | undefined
 
 /**
+ * Settles once the control plane of that server has nothing pending.
+ */
+export async function controlIdle() {
+  await rendererControl?.idle()
+}
+
+/**
  * Configure suites by tapping into the test suite instance.
  * Learn more - https://japa.dev/docs/test-suites#lifecycle-hooks
  */

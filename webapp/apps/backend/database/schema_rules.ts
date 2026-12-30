@@ -51,6 +51,14 @@ export default {
           decorators: [{ name: '@column' }],
         },
         /**
+         * What the validator accepts in `renderer.hello`, rather than `any`.
+         */
+        capabilities: {
+          tsType: 'RendererCapabilities',
+          decorators: [{ name: '@column' }],
+          imports: [{ source: '#validators/renderer', typeImports: ['RendererCapabilities'] }],
+        },
+        /**
          * A jsonb column the generator would otherwise type `any`; this ties
          * it to the bounded list the validator accepts.
          *

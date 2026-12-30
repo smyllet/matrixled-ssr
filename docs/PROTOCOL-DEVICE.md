@@ -53,6 +53,9 @@ firmware retient `wss://` s'il est présent et `ws://` sinon ; le simulateur ne 
 autorise depuis l'origine de la page qui le sert
 ([ADR-0016](adr/0016-transports-declares-par-le-renderer.md)).
 
+Le device essaie les adresses qu'il retient dans l'ordre de la liste, et passe à la suivante quand la connexion ne
+s'ouvre pas.
+
 Le device **met cette réponse en cache localement** et repart dessus si la plateforme ne répond pas au
 redémarrage suivant. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui contredirait
 l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
@@ -101,6 +104,10 @@ Après l'authentification, le renderer n'accepte que `STATUS_UPDATE` et `ERROR`,
 Un message de plus de 1 024 octets est refusé avec `ERROR 0x01` à tout moment, avant tout autre contrôle. Aucune
 version de `DEVICE_HELLO` ne peut donc dépasser cette taille.
 
+Un renderer qui n'a aucun registre, ni reçu ni relu de son disque, répond `503` à l'ouverture. Il ne connaît aucun
+device, et un `ERROR 0x04` arrêterait pour de bon ceux qui sont valides : le device réessaie, comme pour un renderer
+injoignable.
+
 ### Authentification
 
 La connexion s'ouvre **sans credential** : l'API WebSocket des navigateurs ne permet pas de définir d'en-tête
@@ -147,6 +154,8 @@ Le droit de recevoir des frames est un **bail**, borné par l'`offlineGrace` du 
 ([ADR-0015](adr/0015-bail-de-session-device.md)). Quand le renderer est resté sans contact avec la plateforme
 plus longtemps que cette durée, il ferme la connexion avec `ERROR 0x0A`, **y compris une connexion établie de
 longue date**. Les reconnexions sont ensuite refusées avec le même code tant que le contact n'est pas rétabli.
+Le token est vérifié d'abord : un token faux reçoit `ERROR 0x04`, bail expiré ou non. Ce qui compte comme contact est défini
+par le [protocole de contrôle](PROTOCOL-CONTROL.md#le-contact-et-le-bail).
 
 `0x0A` n'est ni `0x04` ni `0x09` : le token reste valide, c'est le renderer qui n'est plus en mesure de
 l'affirmer.
@@ -207,7 +216,7 @@ implémentation qui les confondrait n'échouerait pas bruyamment.
 **Total = 10 octets**
 
 La cadence transmise ici est celle de la scène, éventuellement divisée par le plafond du device. Le calcul est
-fait par Adonis : le device reçoit un seul chiffre et n'arbitre rien.
+fait par le renderer ([PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#syncfull)) : le device reçoit un seul chiffre et n'arbitre rien.
 
 `CONFIG` peut être renvoyé à tout moment pour modifier luminosité ou cadence sans rouvrir la connexion. Un
 changement de géométrie, lui, impose une reconnexion.
@@ -251,6 +260,20 @@ Chaque entrée fait 5 octets :
 
 L'index sur 16 bits **plafonne une dalle à 65 536 pixels**, soit 256×256. Cette limite est structurelle : la
 dépasser impose une version 2 du protocole.
+
+Le device valide le message **en entier avant d'écrire le premier pixel** : une `DELTA_FRAME` refusée ne modifie rien.
+
+- **Taille** : elle doit correspondre à la formule, comme pour tout message.
+- **Index hors de la dalle** : si un seul `index` vaut `width × height` ou plus, avec la géométrie de `CONFIG`, tout le
+  message est refusé. C'est le contrôle de géométrie de ce message, qui ne porte ni largeur ni hauteur.
+- **Avant la première `FULL_FRAME` de la session** : le message est refusé, car l'image qu'il modifie est inconnue.
+  Celle d'une session précédente ne compte pas.
+- **Index répété** : accepté. Les entrées s'appliquent dans l'ordre du message, la dernière l'emporte. Le renderer n'a
+  pas de raison d'en émettre, et le détecter coûterait de la mémoire au device sans rien protéger.
+- **`count` nul** : accepté. L'image ne change pas, la frame compte et sa `sequence` est mémorisée. Le renderer n'en
+  émet pas ([arbitrage](#arbitrage-full--delta)).
+
+Après un refus, le device ferme la connexion : la reconnexion lui rend une `FULL_FRAME`.
 
 **Aucune frame ne porte la luminosité** : elle n'est transportée que par `CONFIG`, qui en est la seule source.
 La faire voyager aussi dans l'en-tête d'une frame imposerait une règle de précédence, et donc un défaut — une
@@ -334,7 +357,8 @@ est une source classique de dépassement de lecture.
 
 ## Arbitrage FULL / DELTA
 
-Avant chaque envoi, le renderer calcule les deux tailles et **envoie la plus petite** :
+Avant chaque envoi, le renderer compare la nouvelle image à la **dernière réellement envoyée sur cette connexion**,
+calcule les deux tailles et **envoie la plus petite** :
 
 ```
 fullSize  = 9 + width × height × 3
@@ -346,8 +370,11 @@ sinon                          → FULL_FRAME
 ```
 
 La règle est **exacte** : elle compare les deux coûts réels au lieu d'approcher le point de bascule par un seuil
-en pourcentage. Le point d'équilibre s'en déduit — le mode différentiel cesse d'être rentable au-delà de
-`(3 × width × height + 2) / 5` pixels modifiés, soit environ 60 % des pixels.
+en pourcentage. À taille égale, c'est une `FULL_FRAME`. Le point d'équilibre s'en déduit — le mode différentiel cesse
+d'être rentable à partir de `(3 × width × height + 2) / 5` pixels modifiés, soit environ 60 % des pixels.
+
+`count` tient donc toujours sur 16 bits : sur la plus grande dalle, 65 536 pixels, une `DELTA_FRAME` a au plus
+39 321 entrées.
 
 Cas particuliers, à respecter impérativement :
 
@@ -355,8 +382,8 @@ Cas particuliers, à respecter impérativement :
   dalle avant elle.
 - **Après toute reconnexion**, même immédiate, la première frame est une `FULL_FRAME`. L'état du device est
   réputé inconnu.
-- Une frame identique à la précédente n'est pas envoyée. Un affichage statique consomme donc zéro bande
-  passante.
+- Une frame identique à la dernière envoyée ne l'est pas, même si la scène a changé entre-temps, et n'avance pas
+  `sequence`. Un affichage statique consomme donc zéro bande passante.
 
 ---
 
@@ -370,8 +397,8 @@ Règle : **la dernière frame gagne.**
 
 - Le renderer conserve au plus **une** frame en attente par device.
 - Si la socket n'est pas immédiatement écrivable, la frame en attente est **remplacée**, jamais mise en file.
-- Une frame remplacée est comptée comme abandonnée, et l'état différentiel est invalidé : la prochaine frame
-  effectivement émise sera une `FULL_FRAME`, puisque le renderer ne sait plus ce que le device affiche.
+- Une frame remplacée est comptée comme abandonnée. Elle n'impose pas de `FULL_FRAME` : la suivante est comparée à la
+  dernière frame envoyée, que TCP garantit au device de recevoir avant elle, et non à celle qui a été remplacée.
 
 Empiler les frames produirait un affichage en retard croissant, ce qui est pire qu'un affichage qui saute des
 images.
@@ -400,7 +427,9 @@ keep-alive : le redoubler au niveau applicatif n'apporterait rien
 Une implémentation conforme doit :
 
 - rejeter tout message dont la taille ne correspond pas à la formule de son type ;
-- rejeter toute frame dont la géométrie diffère de celle négociée dans `CONFIG` ;
+- rejeter toute frame dont la géométrie diffère de celle négociée dans `CONFIG`, et toute `DELTA_FRAME` dont un index
+  sort de cette géométrie ;
+- valider une `DELTA_FRAME` en entier avant de l'appliquer, et la refuser avant la première `FULL_FRAME` de la session ;
 - rejeter un `CONFIG` dont `target_fps` sort de 1 à 60, et un `ERROR` de code `0x00` ;
 - traiter `wifi_rssi` comme une valeur **signée** ;
 - lire toutes les valeurs multi-octets en **little-endian** ;
@@ -409,5 +438,5 @@ Une implémentation conforme doit :
 Le [simulateur](SIMULATOR.md) fait office d'implémentation de référence.
 
 Les implémentations partagent des vecteurs de test, dans [`protocol/vectors/`](../protocol/vectors/README.md)
-([ADR-0025](adr/0025-un-seul-depot.md)). Ils couvrent `DEVICE_HELLO`, `CONFIG`, `FULL_FRAME` et `ERROR`, rejets
-compris ; `DELTA_FRAME` et `STATUS_UPDATE` recevront les leurs avec leur premier codec.
+([ADR-0025](adr/0025-un-seul-depot.md)). Ils couvrent `DEVICE_HELLO`, `CONFIG`, `FULL_FRAME`,
+`DELTA_FRAME` et `ERROR`, rejets compris ; `STATUS_UPDATE` recevra les siens avec son premier codec.

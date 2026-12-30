@@ -104,10 +104,23 @@
     "simulator": {
       "title": "Simulateur",
       "canvas": "Image reçue du renderer",
+      "device": {
+        "label": "Device simulateur",
+        "placeholder": "Choisir un device",
+        "hint": "Se connecter renouvelle le token de ce device : un simulateur ouvert ailleurs dessus est déconnecté."
+      },
+      "empty": {
+        "title": "Aucun device simulateur",
+        "description": "Le simulateur n'ouvre que les devices de type simulateur, pour ne jamais couper une dalle. Créez-en un depuis la page des devices.",
+        "action": "Aller aux devices"
+      },
       "phase": {
         "disconnected": "Déconnecté",
+        "rotating": "Demande d'un token…",
+        "bootstrapping": "Recherche du renderer…",
         "connecting": "Connexion…",
         "handshake": "Handshake…",
+        "retrying": "Le renderer ne connaît pas encore le nouveau token, nouvel essai…",
         "connected": "Connecté"
       },
       "actions": {
@@ -121,23 +134,40 @@
         "receivedFps": "FPS reçues",
         "lastSequence": "Dernière séquence"
       },
-      "notConfigured": {
-        "title": "Le simulateur n'est pas configuré",
-        "description": "Définissez ces deux variables dans webapp/apps/frontend/.env, à partir de .env.example, puis relancez le dashboard :",
-        "localOnly": "Réservé au développement local : leur valeur est lisible dans la page servie."
-      },
       "errors": {
+        "rendererOffline": {
+          "title": "Le renderer est hors ligne",
+          "description": "Le token n'a pas été renouvelé : le renderer de ce device n'a pas de connexion de contrôle avec la plateforme, il n'aurait donc pas pu apprendre le nouveau. Démarrez-le, ou assignez un autre renderer au device, puis reconnectez-vous."
+        },
+        "rotationFailed": {
+          "title": "Aucun token obtenu",
+          "description": "La plateforme n'a pas renouvelé le token de ce device. Vérifiez que le device existe toujours et que le dashboard est joignable, puis reconnectez-vous."
+        },
+        "tokenReplaced": {
+          "title": "Token déjà remplacé",
+          "description": "La plateforme refuse le token qu'elle vient d'émettre : ce device a probablement été ouvert entre-temps dans un autre onglet. Reconnectez-vous pour le reprendre."
+        },
+        "bootstrapFailed": {
+          "title": "Adresse du renderer non obtenue",
+          "description": "La plateforme n'a pas répondu à la requête qui donne l'adresse du renderer. Réessayez dans un instant."
+        },
+        "noUsableUrl": {
+          "title": "Aucune adresse de renderer utilisable",
+          "causes": {
+            "noneDeclared": "Le renderer de ce device n'a déclaré aucune adresse. Il ne s'est probablement jamais connecté à la plateforme.",
+            "insecureOnly": "Le renderer ne déclare que des adresses ws:// non chiffrées, que le navigateur interdit depuis une page servie en HTTPS. Le renderer doit déclarer une adresse wss://, ou le dashboard être ouvert en HTTP.",
+            "invalid": "Aucune des adresses déclarées par le renderer n'est une URL ws:// ou wss://."
+          }
+        },
         "unreachable": {
           "title": "Renderer injoignable",
-          "description": "La connexion n'a pas pu s'ouvrir. Vérifiez que le renderer est lancé et que son adresse est la bonne."
+          "description": "Aucune des adresses ci-dessous n'a pu être ouverte. Le renderer est probablement arrêté, ou sur un réseau que ce navigateur n'atteint pas.",
+          "certificate": "Pour une adresse wss://, le navigateur refuse peut-être aussi le certificat : il n'accepte que ceux qu'il reconnaît, jamais un certificat auto-signé."
         },
+        "authenticationRefused": "Le renderer ne connaît pas le token qui vient d'être émis. Ce n'est peut-être pas celui auquel ce device est assigné, ou il n'a pas reçu le nouveau token.",
         "closed": {
           "title": "Connexion interrompue",
           "description": "Le renderer a fermé la connexion sans donner de motif (code {code}). Il s'est peut-être arrêté."
-        },
-        "invalidSettings": {
-          "title": "Configuration inutilisable",
-          "description": "L'adresse du renderer doit être une URL ws:// ou wss:// que le navigateur accepte depuis cette page, et le token doit être en ASCII, de 255 octets au plus."
         },
         "invalidMessage": {
           "title": "Message invalide reçu du renderer",
@@ -145,7 +175,7 @@
             "wrong_size": "La taille du message ne correspond pas à son type.",
             "wrong_type": "Le message n'est pas binaire.",
             "unsupported_version": "La version de protocole retenue n'est pas supportée.",
-            "geometry_mismatch": "La géométrie reçue n'est pas celle attendue.",
+            "geometry_mismatch": "La géométrie reçue, ou la position d'un pixel, ne correspond pas à la dalle.",
             "invalid_value": "Le message contient une valeur interdite.",
             "unexpected_message": "Ce type de message est inconnu, ou n'était pas attendu à ce moment."
           }
@@ -162,7 +192,13 @@
           "unknownDevice": "Device inconnu ou révoqué",
           "leaseExpired": "Bail expiré : le renderer a perdu le contact avec la plateforme",
           "unknown": "Erreur inconnue"
-        }
+        },
+        "unknownDevice": "Le token a été renouvelé ailleurs, depuis un autre onglet ou le dashboard, ou le device a été supprimé ou n'est plus assigné à ce renderer."
+      },
+      "loadFailed": {
+        "title": "Impossible de charger les devices",
+        "description": "La plateforme n'a pas renvoyé la liste de vos devices.",
+        "action": "Réessayer"
       }
     }
   },
@@ -342,6 +378,7 @@
       "done": "Terminé",
       "failure": {
         "title": "Échec de la régénération",
+        "rendererOffline": "Le renderer de ce device est hors ligne et ne peut pas apprendre un nouveau token. Le token actuel reste valable. Réessayez une fois le renderer en ligne.",
         "unknownDescription": "Une erreur inconnue s'est produite lors de la tentative de régénération du token."
       }
     },

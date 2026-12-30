@@ -17,6 +17,7 @@ const (
 	TypeDeviceHello  = 0x01
 	TypeConfig       = 0x02
 	TypeFullFrame    = 0x03
+	TypeDeltaFrame   = 0x04
 	TypeStatusUpdate = 0x05
 	TypeError        = 0x06
 )
@@ -30,6 +31,8 @@ const (
 	CodeAuthTimeout        = 0x05
 	CodeUnsupportedVersion = 0x06
 	CodeReplaced           = 0x08
+	CodeRevoked            = 0x09
+	CodeLeaseExpired       = 0x0A
 )
 
 // Reject is the reason why a message was not decoded. The values are shared by
@@ -49,7 +52,9 @@ func (r Reject) Error() string { return string(r) }
 const (
 	helloHeaderSize = 11
 	configSize      = 10
-	frameHeaderSize = 9
+	fullHeaderSize  = 9
+	deltaHeaderSize = 7
+	deltaEntrySize  = 5
 	errorHeaderSize = 4
 
 	// StatusUpdateSize is the fixed size of a STATUS_UPDATE.
@@ -89,6 +94,18 @@ type FullFrame struct {
 	Width    uint16
 	Height   uint16
 	Pixels   []byte
+}
+
+// DeltaFrame carries the pixels that differ from the previous frame.
+type DeltaFrame struct {
+	Sequence uint32
+	Entries  []DeltaEntry
+}
+
+// DeltaEntry is the new color of the pixel at Index, counted in row-major order.
+type DeltaEntry struct {
+	Index   uint16
+	R, G, B uint8
 }
 
 // Error precedes the closing of the connection.
@@ -159,12 +176,18 @@ func DecodeConfig(b []byte) (Config, error) {
 	return c, nil
 }
 
+// FullFrameSize returns the size of an encoded FULL_FRAME.
+func FullFrameSize(width, height uint16) int { return fullHeaderSize + pixelsSize(width, height) }
+
+// DeltaFrameSize returns the size of an encoded DELTA_FRAME of count entries.
+func DeltaFrameSize(count int) int { return deltaHeaderSize + count*deltaEntrySize }
+
 // Encode panics if Pixels does not hold exactly Width × Height pixels.
 func (f FullFrame) Encode() []byte {
 	if want := pixelsSize(f.Width, f.Height); len(f.Pixels) != want {
 		panic(fmt.Sprintf("protocol: %d×%d frame with %d bytes of pixels, want %d", f.Width, f.Height, len(f.Pixels), want))
 	}
-	b := make([]byte, 0, frameHeaderSize+len(f.Pixels))
+	b := make([]byte, 0, fullHeaderSize+len(f.Pixels))
 	b = append(b, TypeFullFrame)
 	b = binary.LittleEndian.AppendUint32(b, f.Sequence)
 	b = binary.LittleEndian.AppendUint16(b, f.Width)
@@ -178,20 +201,57 @@ func DecodeFullFrame(b []byte, width, height uint16) (FullFrame, error) {
 	if err := checkPrefix(b, TypeFullFrame, false); err != nil {
 		return FullFrame{}, err
 	}
-	if len(b) < frameHeaderSize {
+	if len(b) < fullHeaderSize {
 		return FullFrame{}, WrongSize
 	}
 	f := FullFrame{
 		Sequence: binary.LittleEndian.Uint32(b[1:]),
 		Width:    binary.LittleEndian.Uint16(b[5:]),
 		Height:   binary.LittleEndian.Uint16(b[7:]),
-		Pixels:   b[frameHeaderSize:],
+		Pixels:   b[fullHeaderSize:],
 	}
 	if len(f.Pixels) != pixelsSize(f.Width, f.Height) {
 		return FullFrame{}, WrongSize
 	}
 	if f.Width != width || f.Height != height {
 		return FullFrame{}, GeometryMismatch
+	}
+	return f, nil
+}
+
+// Encode panics if there are more entries than the 16-bit count can tell.
+func (f DeltaFrame) Encode() []byte {
+	mustFit("delta entries", len(f.Entries), math.MaxUint16)
+	b := make([]byte, 0, DeltaFrameSize(len(f.Entries)))
+	b = append(b, TypeDeltaFrame)
+	b = binary.LittleEndian.AppendUint32(b, f.Sequence)
+	b = binary.LittleEndian.AppendUint16(b, uint16(len(f.Entries)))
+	for _, e := range f.Entries {
+		b = binary.LittleEndian.AppendUint16(b, e.Index)
+		b = append(b, e.R, e.G, e.B)
+	}
+	return b
+}
+
+// DecodeDeltaFrame rejects a frame that has a pixel outside the geometry
+// negotiated in CONFIG.
+func DecodeDeltaFrame(b []byte, width, height uint16) (DeltaFrame, error) {
+	if err := checkPrefix(b, TypeDeltaFrame, false); err != nil {
+		return DeltaFrame{}, err
+	}
+	if len(b) < deltaHeaderSize || len(b) != DeltaFrameSize(int(binary.LittleEndian.Uint16(b[5:]))) {
+		return DeltaFrame{}, WrongSize
+	}
+	f := DeltaFrame{
+		Sequence: binary.LittleEndian.Uint32(b[1:]),
+		Entries:  make([]DeltaEntry, 0, binary.LittleEndian.Uint16(b[5:])),
+	}
+	for b = b[deltaHeaderSize:]; len(b) > 0; b = b[deltaEntrySize:] {
+		e := DeltaEntry{Index: binary.LittleEndian.Uint16(b), R: b[2], G: b[3], B: b[4]}
+		if int(e.Index) >= int(width)*int(height) {
+			return DeltaFrame{}, GeometryMismatch
+		}
+		f.Entries = append(f.Entries, e)
 	}
 	return f, nil
 }

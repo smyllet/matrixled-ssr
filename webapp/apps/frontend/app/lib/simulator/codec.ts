@@ -10,6 +10,7 @@ export const MESSAGE_TYPE = {
   DEVICE_HELLO: 0x01,
   CONFIG: 0x02,
   FULL_FRAME: 0x03,
+  DELTA_FRAME: 0x04,
   ERROR: 0x06,
 } as const
 
@@ -34,6 +35,8 @@ export const ERROR_NAMES: Readonly<Record<number, string>> = {
 const HELLO_HEADER_SIZE = 11
 const CONFIG_SIZE = 10
 const FRAME_HEADER_SIZE = 9
+const DELTA_HEADER_SIZE = 7
+const DELTA_ENTRY_SIZE = 5
 const ERROR_HEADER_SIZE = 4
 
 const MAX_TOKEN_LENGTH = 255
@@ -75,6 +78,20 @@ export interface FullFrame extends Geometry {
   sequence: number
   /** RGB888, row-major. A view on the received message, not a copy. */
   pixels: Uint8Array
+}
+
+export interface DeltaEntry {
+  /** `y × width + x` */
+  index: number
+  r: number
+  g: number
+  b: number
+}
+
+export interface DeltaFrame {
+  sequence: number
+  /** In the order of the message: the last one wins when an index is repeated. */
+  entries: DeltaEntry[]
 }
 
 export interface ProtocolError {
@@ -153,6 +170,40 @@ export function decodeFullFrame(bytes: Uint8Array, negotiated: Geometry): FullFr
   }
 
   return { sequence, width, height, pixels: bytes.subarray(FRAME_HEADER_SIZE) }
+}
+
+/** `negotiated` is the geometry received in `CONFIG`: no returned index is outside of it. */
+export function decodeDeltaFrame(bytes: Uint8Array, negotiated: Geometry): DeltaFrame {
+  expectType(bytes, MESSAGE_TYPE.DELTA_FRAME)
+
+  if (bytes.length < DELTA_HEADER_SIZE) throw new RejectedMessage('wrong_size')
+
+  const view = viewOf(bytes)
+  const sequence = view.getUint32(1, true)
+  const count = view.getUint16(5, true)
+
+  if (bytes.length !== DELTA_HEADER_SIZE + count * DELTA_ENTRY_SIZE) {
+    throw new RejectedMessage('wrong_size')
+  }
+
+  const entries: DeltaEntry[] = []
+
+  for (let offset = DELTA_HEADER_SIZE; offset < bytes.length; offset += DELTA_ENTRY_SIZE) {
+    const index = view.getUint16(offset, true)
+
+    if (index >= negotiated.width * negotiated.height) {
+      throw new RejectedMessage('geometry_mismatch')
+    }
+
+    entries.push({
+      index,
+      r: view.getUint8(offset + 2),
+      g: view.getUint8(offset + 3),
+      b: view.getUint8(offset + 4),
+    })
+  }
+
+  return { sequence, entries }
 }
 
 export function decodeError(bytes: Uint8Array): ProtocolError {

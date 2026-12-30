@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
-the Go renderer is minimal — one hard-coded scene, one device whose token comes from its local configuration, no
-control plane, no `DELTA_FRAME` —, the simulator is a page that takes its address and token from local variables,
-and the firmware only displays `FULL_FRAME`, with its WiFi, renderer address and token compiled in.
+the Go renderer shows the same test pattern for every scene and sends no status, the simulator sends no
+`STATUS_UPDATE` and does not reconnect, and the firmware has no bootstrap and no `STATUS_UPDATE`, with its WiFi,
+renderer address and token compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.
@@ -46,6 +46,7 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 ([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module, `firmware/` a
 PlatformIO project.
 `protocol/vectors/` holds the test vectors of the device protocol, shared by every implementation.
+`protocol/control/` holds an example of each control-plane message, read by the tests of the backend and the renderer.
 
 ### Webapp
 
@@ -115,11 +116,12 @@ pnpm exec vitest run codec      # files matching a pattern
 
 ### Renderer
 
-From `renderer/`, with the Go version of `go.mod`. It needs neither PostgreSQL nor the webapp. The `renderer` job
-of the CI runs the last four; `renderer/README.md` lists the environment variables.
+From `renderer/`, with the Go version of `go.mod`. Its tests need neither PostgreSQL nor the webapp;
+running it needs the platform, and the token declared as `PLATFORM_RENDERER_TOKEN` in the `.env` of the backend. The
+`renderer` job of the CI runs the last four; `renderer/README.md` lists the environment variables.
 
 ```bash
-RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer   # listens on 127.0.0.1:8889
+RENDERER_PLATFORM_URL=http://localhost:3333 RENDERER_TOKEN=mxr_... go run ./cmd/renderer   # listens on 127.0.0.1:8889
 gofmt -l .                                            # lists the files to format, prints nothing when clean
 go vet ./...
 go test -race ./...
@@ -210,9 +212,20 @@ Three ordering constraints come with it:
 - **Shutdown.** Node's `server.close()` waits for upgraded sockets, so the control connections must be closed
   first. `bin/server.ts` registers that close from `app.ready`, which makes it run before Adonis's own
   terminating hook.
-- **Tests.** Presence is written off the request path. `tests/bootstrap.ts` waits for those writes before each
-  test's migrations, whose Lucid advisory lock fails when a concurrent query splits it across two pooled
-  connections.
+- **Tests.** Presence, hellos and registries are handled off the request path. `tests/bootstrap.ts` waits for
+  them before each test's migrations, whose Lucid advisory lock fails when a concurrent query splits it across two
+  pooled connections.
+
+After an accepted `renderer.hello`, `RegistrySync` (`app/control_plane/registry_sync.ts`) sends the renderer its whole
+registry, then again on every change: the `SyncRendererRegistry` listener follows the domain events, and
+`DeviceService.rotateCredential` calls it directly, because the new hash must leave before the secret is returned.
+
+- A change that alters what `registry_reader.ts` reads must dispatch a device or scene event, after its commit.
+  Otherwise the renderer keeps the old registry.
+- Registries leave in the order they were read: always go through `RegistrySync`, never `socket.send`.
+- A failed sync closes the connection with `1011`, so that the renderer reconnects and gets a fresh registry. It never
+  fails the request that caused it.
+- `providers/control_plane_provider.ts` imports the reader lazily, for the same reason as the startup constraint above.
 
 Live connections are held in memory (`RendererConnections`), which is why the platform assumes a single Adonis
 instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.md).
@@ -236,9 +249,10 @@ instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.
   refers to server-side rendering of LED **frames**, not HTML.
 - shadcn-nuxt components are auto-imported with a `Ui` prefix (`UiButton`, `UiTable`).
 - In dev, `/api` is proxied to `http://localhost:3333/api` by Nitro; there is no CORS setup in dev.
-- **The simulator** (`app/pages/simulator.vue`) sits on `app/lib/simulator/`: a pure codec and a WebSocket session,
-  neither knowing Vue. The codec is written from the spec, never from the Go code: two independent implementations
-  are what verifies the protocol. Frames go straight to the canvas, outside Vue's reactivity.
+- **The simulator** (`app/pages/simulator.vue`) sits on `app/lib/simulator/`: a pure codec, a WebSocket session, and
+  the connection that leads to it — rotation, bootstrap, choice of the address —, none knowing Vue. The codec is
+  written from the spec, never from the Go code: two independent implementations are what verifies the protocol.
+  Frames go straight to the canvas, outside Vue's reactivity.
 - All user-facing strings go through i18n (`i18n/locales/{en,fr}.json`).
 - **A sheet holding a form must call `useReseedOnOpen(open, form[, seed])`.** A sheet unmounts its content when
   it closes and vee-validate drops the value of every field it sees unmount, so a form reopened comes back

@@ -4,8 +4,11 @@ Reçoit les frames du renderer par le [protocole device](../docs/PROTOCOL-DEVICE
 HUB75.
 
 Il est **minimal** : une dalle 64×32 sur une Adafruit MatrixPortal S3, le WiFi, l'adresse du renderer et le token
-étant compilés dans le firmware. Il n'affiche que des `FULL_FRAME`, en `ws://` : ni bootstrap, ni `DELTA_FRAME`,
+étant compilés dans le firmware. Il affiche les `FULL_FRAME` et les `DELTA_FRAME`, en `ws://` : ni bootstrap,
 ni `STATUS_UPDATE`, ni mise à jour à distance.
+
+**Un firmware antérieur à la réception des `DELTA_FRAME` est à reflasher** : il ferme la connexion à la première qu'il
+reçoit, donc juste après la première image, puis recommence à chaque reconnexion.
 
 ## Installer
 
@@ -44,14 +47,19 @@ Toutes les commandes se lancent depuis `firmware/`.
 cp include/settings.example.h include/settings.h
 ```
 
-Remplir `settings.h`, que git ignore : le WiFi, en 2,4 GHz uniquement, l'adresse du PC sur le réseau local et le
+Créer dans le dashboard un device de 64×32, assigné au renderer qui va être lancé et à une scène de 64×32. Son token
+n'est affiché qu'une fois.
+
+Remplir `settings.h`, que git ignore : le WiFi, en 2,4 GHz uniquement, l'adresse du PC sur le réseau local et ce
 token. Ces valeurs se retrouvent en clair dans le firmware compilé : ne pas le partager.
 
-Lancer le renderer sur le PC, ouvert au réseau local, avec le même token :
+Lancer le renderer sur le PC, relié à la plateforme et ouvert au réseau local. `RENDERER_ENDPOINTS` porte l'adresse du
+PC, `RENDERER_TOKEN` le token du renderer, décrit dans [son README](../renderer/README.md#lancer) :
 
 ```bash
 cd ../renderer
-RENDERER_LISTEN_ADDR=0.0.0.0:8889 RENDERER_DEVICE_TOKEN=mxd_dev go run ./cmd/renderer
+RENDERER_LISTEN_ADDR=0.0.0.0:8889 RENDERER_ENDPOINTS=ws://192.168.1.10:8889/ \
+RENDERER_PLATFORM_URL=http://localhost:3333 RENDERER_TOKEN=mxr_… go run ./cmd/renderer
 ```
 
 Le pare-feu du PC doit accepter le port TCP 8889.
@@ -102,8 +110,9 @@ Les premières lignes manquent si le moniteur s'ouvre trop tard. Ni le token ni 
 Les délais sont de 1, 2, 4, 8, 16 puis 24 s, allongés d'une part aléatoire d'un quart au plus, donc 30 s au
 maximum. Ils repartent de 1 s après 10 s d'affichage continu. La dernière image reste affichée.
 
-Un token refusé ou révoqué (`ERROR 0x04` ou `0x09`) arrête les essais : le pixel clignote en rouge. Corriger le token,
-dans `settings.h` ou côté renderer, puis flasher ou appuyer sur RESET. Les autres erreurs donnent lieu à un nouvel essai.
+Un token refusé ou révoqué (`ERROR 0x04` ou `0x09`) arrête les essais : le pixel clignote en rouge. Mettre dans
+`settings.h` le token actuel du device, puis flasher, ou appuyer sur RESET si le token était bon. Les autres erreurs
+donnent lieu à un nouvel essai.
 
 Trois limites sont propres au firmware, la spec ne les fixe pas : 15 s pour obtenir le WiFi, 10 s pour recevoir
 `CONFIG`, et environ 20 s pour constater une coupure que rien n'annonce, par deux pings sans réponse.
@@ -115,8 +124,8 @@ Trois limites sont propres au firmware, la spec ne les fixe pas : 15 s pour obte
    droite.
 2. **Scène du renderer** : un F orange qui traverse la dalle, à l'endroit, comme décrit dans
    [son README](../renderer/README.md#ce-que-la-scène-doit-montrer). Elle est affichée à la luminosité de `CONFIG`,
-   128 sur 255. Le dégradé du fond, très sombre, n'a plus que deux niveaux par couleur sur la dalle : il apparaît en
-   quatre blocs, noir, rouge, bleu et violet. Voir [HARDWARE.md](../docs/HARDWARE.md#perte-de-couleur).
+   celle du device dans le dashboard. Le dégradé du fond, très sombre, n'a plus que deux niveaux par couleur sur la
+   dalle : il apparaît en quatre blocs, noir, rouge, bleu et violet. Voir [HARDWARE.md](../docs/HARDWARE.md#perte-de-couleur).
 3. **Perte du renderer** : l'arrêter par `Ctrl+C`. L'image se fige, le pixel passe à l'orange et les délais
    s'allongent dans le journal. Le relancer : l'affichage reprend sans RESET.
 4. **Perte du WiFi** : couper le point d'accès, puis le rétablir. Même résultat.

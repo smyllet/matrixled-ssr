@@ -1,20 +1,21 @@
-import type { DeviceConfig, FullFrame, RejectReason } from './codec'
+import type { DeviceConfig, FullFrame, Geometry, RejectReason } from './codec'
 import {
   FLAG_SIMULATED,
   MESSAGE_TYPE,
   PANEL_TYPE_HUB75,
   RejectedMessage,
   decodeConfig,
+  decodeDeltaFrame,
   decodeError,
   decodeFullFrame,
   encodeDeviceHello,
 } from './codec'
 
-/** Geometry the simulator declares, the one of the renderer's hard-coded scene. */
-export const DECLARED_GEOMETRY = { width: 64, height: 32 }
-
 /** 1.0, encoded as major × 256 + minor. */
 const FIRMWARE_VERSION = 0x0100
+
+/** A browser may wait for minutes on an address where nothing answers. */
+const OPEN_TIMEOUT_MS = 5000
 
 export type SessionPhase = 'disconnected' | 'connecting' | 'handshake' | 'connected'
 
@@ -33,8 +34,14 @@ export type SessionError =
 export interface SessionOptions {
   url: string
   token: string
+  /** Declared in `DEVICE_HELLO`, the only one accepted afterwards. */
+  geometry: Geometry
   /** Called when `phase`, `config` or `error` changes, never for a mere frame. */
   onChange: () => void
+  /**
+   * Called after each frame, full or delta, with the whole image. The next delta
+   * writes to the same `pixels`: copy them to keep them.
+   */
   onFrame: (frame: FullFrame) => void
 }
 
@@ -51,6 +58,9 @@ export class DeviceSession {
 
   readonly #options: SessionOptions
   #socket: WebSocket | null = null
+  #openTimeout: ReturnType<typeof setTimeout> | undefined
+  /** What the panel shows, null until the first `FULL_FRAME` of the session. */
+  #image: FullFrame | null = null
 
   constructor(options: SessionOptions) {
     this.#options = options
@@ -63,8 +73,8 @@ export class DeviceSession {
     try {
       hello = encodeDeviceHello({
         firmwareVersion: FIRMWARE_VERSION,
-        declaredWidth: DECLARED_GEOMETRY.width,
-        declaredHeight: DECLARED_GEOMETRY.height,
+        declaredWidth: this.#options.geometry.width,
+        declaredHeight: this.#options.geometry.height,
         panelType: PANEL_TYPE_HUB75,
         flags: FLAG_SIMULATED,
         token: this.#options.token,
@@ -78,6 +88,7 @@ export class DeviceSession {
 
     socket.binaryType = 'arraybuffer'
     socket.onopen = () => {
+      clearTimeout(this.#openTimeout)
       socket.send(hello)
       this.phase = 'handshake'
       this.#options.onChange()
@@ -90,6 +101,7 @@ export class DeviceSession {
       )
 
     this.#socket = socket
+    this.#openTimeout = setTimeout(() => this.#end({ kind: 'unreachable' }), OPEN_TIMEOUT_MS)
     this.phase = 'connecting'
     this.#options.onChange()
   }
@@ -117,16 +129,25 @@ export class DeviceSession {
     } else if (type === MESSAGE_TYPE.CONFIG) {
       this.#applyConfig(decodeConfig(bytes))
     } else if (type === MESSAGE_TYPE.FULL_FRAME && this.config) {
-      const frame = decodeFullFrame(bytes, this.config)
+      this.#show(decodeFullFrame(bytes, this.config))
+    } else if (type === MESSAGE_TYPE.DELTA_FRAME && this.config && this.#image) {
+      const { sequence, entries } = decodeDeltaFrame(bytes, this.config)
+      const { pixels } = this.#image
 
-      this.lastSequence = frame.sequence
-      this.framesReceived++
-      this.#options.onFrame(frame)
+      for (const { index, r, g, b } of entries) pixels.set([r, g, b], index * 3)
+      this.#show({ ...this.#image, sequence })
     } else if (type === undefined) {
       throw new RejectedMessage('wrong_size')
     } else {
       this.#end({ kind: 'invalidMessage', reason: 'unexpected_message' })
     }
+  }
+
+  #show(image: FullFrame) {
+    this.#image = image
+    this.lastSequence = image.sequence
+    this.framesReceived++
+    this.#options.onFrame(image)
   }
 
   /**
@@ -135,7 +156,9 @@ export class DeviceSession {
    * a device, and a later change requires a new connection.
    */
   #applyConfig(config: DeviceConfig) {
-    if (config.width !== DECLARED_GEOMETRY.width || config.height !== DECLARED_GEOMETRY.height) {
+    const { geometry } = this.#options
+
+    if (config.width !== geometry.width || config.height !== geometry.height) {
       throw new RejectedMessage('geometry_mismatch')
     }
 
@@ -147,6 +170,8 @@ export class DeviceSession {
   /** The first cause wins: once detached, the socket's own `close` is ignored. */
   #end(error: SessionError | null) {
     const socket = this.#socket
+
+    clearTimeout(this.#openTimeout)
 
     if (socket) {
       socket.onopen = socket.onmessage = socket.onclose = null

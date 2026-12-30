@@ -9,12 +9,24 @@
  * nothing of the sort, and those are the cases the generic message is for.
  */
 export function validationMessage(error: unknown): string | null {
+  return firstErrorText(error, 'message')
+}
+
+/**
+ * The code naming the cause of a refusal the interface words itself, in the
+ * user's language: `E_RENDERER_OFFLINE`, for instance.
+ */
+export function errorCode(error: unknown): string | null {
+  return firstErrorText(error, 'code')
+}
+
+function firstErrorText(error: unknown, key: 'message' | 'code'): string | null {
   const response = (error as { response?: unknown })?.response
   const errors = (response as { errors?: unknown })?.errors
 
   if (!Array.isArray(errors)) return null
 
-  const message = (errors[0] as { message?: unknown })?.message
+  const text = (errors[0] as Record<string, unknown> | undefined)?.[key]
 
-  return typeof message === 'string' && message.length > 0 ? message : null
+  return typeof text === 'string' && text.length > 0 ? text : null
 }
