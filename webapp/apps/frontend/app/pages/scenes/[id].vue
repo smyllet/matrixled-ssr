@@ -26,8 +26,8 @@ async function load() {
   const [data, error] = await request()
 
   if (error) {
-    // 422: the address does not even hold an id. 403: the scene of someone else.
-    phase.value = [403, 404, 422].includes(error.status ?? 0) ? 'missing' : 'failed'
+    // 422: the address does not even hold an id.
+    phase.value = isMissing(error) || error.status === 422 ? 'missing' : 'failed'
 
     return
   }

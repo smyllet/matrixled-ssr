@@ -157,6 +157,7 @@
       "failure": {
         "title": "The texts were not saved",
         "fieldsDescription": "Correct the fields marked in red, then save again.",
+        "missingDescription": "This scene was not found: it may have been deleted. What you typed is still here, but it can no longer be saved.",
         "unknownDescription": "An unknown error occurred while trying to save the texts. What you typed is still here: try again later."
       },
       "add": "Add a text",

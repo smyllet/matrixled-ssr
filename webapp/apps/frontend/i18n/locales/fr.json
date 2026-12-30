@@ -157,6 +157,7 @@
       "failure": {
         "title": "Les textes n'ont pas été enregistrés",
         "fieldsDescription": "Corrigez les champs signalés en rouge, puis enregistrez à nouveau.",
+        "missingDescription": "Scène introuvable : elle a peut-être été supprimée. Votre saisie est toujours là, mais elle ne peut plus être enregistrée.",
         "unknownDescription": "Une erreur inconnue s'est produite lors de l'enregistrement des textes. Votre saisie est toujours là : réessayez plus tard."
       },
       "add": "Ajouter un texte",

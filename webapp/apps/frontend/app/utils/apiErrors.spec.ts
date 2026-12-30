@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorCode, validationErrors, validationMessage } from './apiErrors'
+import { errorCode, isMissing, validationErrors, validationMessage } from './apiErrors'
 
 const refusal = (error: object) => ({ response: { errors: [error] } })
 
@@ -45,4 +45,17 @@ describe('validationErrors', () => {
   ])('108-3 finds none in %s', (_, error) => {
     expect(validationErrors(error)).toEqual([])
   })
+})
+
+describe('isMissing', () => {
+  it.each([403, 404])('108-3 recognizes a scene deleted meanwhile, status %i', (status) => {
+    expect(isMissing({ status })).toBe(true)
+  })
+
+  it.each([{ status: 422 }, { status: 500 }, new TypeError('Failed to fetch'), null])(
+    'leaves any other failure alone: %o',
+    (error) => {
+      expect(isMissing(error)).toBe(false)
+    }
+  )
 })

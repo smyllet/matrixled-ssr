@@ -142,8 +142,8 @@ de `type` inconnu, ou dont un champ est invalide, est refusé par une erreur de 
 
 Le dashboard modifie cette configuration sur la page `/scenes/<id>`, ouverte depuis la liste des scènes. Elle ajoute,
 modifie, réordonne et supprime des textes, puis enregistre le `config` entier. Elle vérifie les mêmes règles que l'API,
-et une erreur s'affiche sous le champ concerné sans effacer la saisie. Elle n'a pas d'aperçu : le
-[simulateur](SIMULATOR.md) montre le résultat.
+et une erreur s'affiche sous le champ concerné sans effacer la saisie. Un refus de l'API y reste tant que le champ garde
+la valeur refusée. Elle n'a pas d'aperçu : le [simulateur](SIMULATOR.md) montre le résultat.
 
 #### Le nœud `text`
 

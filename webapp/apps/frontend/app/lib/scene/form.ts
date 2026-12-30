@@ -1,3 +1,4 @@
+import type { TypedSchema } from 'vee-validate'
 import z from 'zod'
 
 /**
@@ -125,6 +126,11 @@ export function sceneFormSchema(messages: SceneFormMessages) {
 
 export type ValidSceneForm = z.output<ReturnType<typeof sceneFormSchema>>
 
+type TypedSceneForm = TypedSchema<
+  Partial<z.input<ReturnType<typeof sceneFormSchema>>>,
+  ValidSceneForm
+>
+
 export function toSceneConfig({ nodes }: ValidSceneForm): SceneConfig {
   return {
     version: 1,
@@ -184,4 +190,43 @@ export function placeErrors(
   }
 
   return { fields, others }
+}
+
+/** What the API refused, text by text: a text that moves takes its refusals along. */
+export type Refusals = { field: keyof TextValues; value: unknown; message: string }[][]
+
+/** Reads the `fields` of `placeErrors` against the values the form holds at that time. */
+export function toRefusals(
+  fields: Record<string, string>,
+  nodes: Partial<Record<keyof TextValues, unknown>>[]
+): Refusals {
+  return nodes.map((node, index) =>
+    (Object.keys(node) as (keyof TextValues)[]).flatMap((field) => {
+      const message = fields[`nodes[${index}].${field}`]
+
+      return message === undefined ? [] : [{ field, value: node[field], message }]
+    })
+  )
+}
+
+/**
+ * Makes a schema report the refusals of the API too, each one as long as its field
+ * holds the refused value. vee-validate replaces the messages of the whole form
+ * at every change: a schema ignoring the refusals would erase them all.
+ */
+export function withRefusals(schema: TypedSceneForm, refusals: () => Refusals): TypedSceneForm {
+  return {
+    ...schema,
+
+    async parse(values, context) {
+      const result = await schema.parse(values, context)
+      const standing = refusals().flatMap((refused, index) =>
+        refused
+          .filter(({ field, value }) => values.nodes?.[index]?.[field] === value)
+          .map(({ field, message }) => ({ path: `nodes[${index}].${field}`, errors: [message] }))
+      )
+
+      return standing.length === 0 ? result : { errors: [...result.errors, ...standing] }
+    },
+  }
 }

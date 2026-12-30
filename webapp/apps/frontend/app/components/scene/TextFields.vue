@@ -5,9 +5,7 @@ import { COORDINATE_LIMIT, MAXIMUM_SPEED, SCROLLS, SIZES, isColor } from '@/lib/
 
 /**
  * The fields of one text, inside the form of the scene editor. They are bound
- * without `v-bind="componentField"`: see `sheet/scene/edit.vue` for the numbers;
- * for the others, its blur handler would validate again and erase the message of
- * a refusal by the API before anything was corrected.
+ * without `v-bind="componentField"`: see `sheet/scene/edit.vue`.
  */
 const props = defineProps<{
   index: number

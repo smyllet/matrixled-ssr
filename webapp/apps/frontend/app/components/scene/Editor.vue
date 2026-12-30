@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useFieldArray, useForm } from 'vee-validate'
-import type { SceneConfig, TextValues } from '@/lib/scene/form'
+import type { Refusals, SceneConfig, TextValues } from '@/lib/scene/form'
 import {
   NEW_TEXT,
   TEXT_MAXIMUM_LENGTH,
   placeErrors,
   sceneFormSchema,
   toFormValues,
+  toRefusals,
   toSceneConfig,
+  withRefusals,
 } from '@/lib/scene/form'
 
 const props = defineProps<{
@@ -23,14 +25,20 @@ const props = defineProps<{
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 
+/** Follows the rows: whatever adds, moves or removes one does the same here. */
+let refusals: Refusals = []
+
 const formSchema = computed(() =>
-  toTypedSchema(
-    sceneFormSchema({
-      required: t('validation.required'),
-      textTooLong: t('validation.max', { max: TEXT_MAXIMUM_LENGTH }),
-      textCharacters: t('pages.sceneEditor.validation.textCharacters'),
-      color: t('pages.sceneEditor.validation.color'),
-    })
+  withRefusals(
+    toTypedSchema(
+      sceneFormSchema({
+        required: t('validation.required'),
+        textTooLong: t('validation.max', { max: TEXT_MAXIMUM_LENGTH }),
+        textCharacters: t('pages.sceneEditor.validation.textCharacters'),
+        color: t('pages.sceneEditor.validation.color'),
+      })
+    ),
+    () => refusals
   )
 )
 
@@ -64,12 +72,15 @@ const save = form.handleSubmit(async (values) => {
     .safe()
 
   if (error) {
-    const refusals = validationErrors(error)
-    const { fields: refused, others } = placeErrors(refusals, values.nodes)
+    const errors = validationErrors(error)
+    const { fields: refused, others } = placeErrors(errors, values.nodes)
 
+    refusals = toRefusals(refused, form.values.nodes ?? [])
     form.setErrors(refused)
 
-    if (refusals.length === 0) {
+    if (isMissing(error)) {
+      failure.value = [t('pages.sceneEditor.failure.missingDescription')]
+    } else if (errors.length === 0) {
       failure.value = [t('pages.sceneEditor.failure.unknownDescription')]
     } else {
       failure.value =
@@ -92,6 +103,8 @@ const formElement = useTemplateRef('formElement')
 async function onSubmit() {
   saved.value = false
   failure.value = null
+  // The API judges the whole configuration again.
+  refusals = []
 
   await save()
 
@@ -105,6 +118,7 @@ async function onSubmit() {
 }
 
 async function add() {
+  refusals.push([])
   push({ ...NEW_TEXT })
   await nextTick()
 
@@ -113,7 +127,13 @@ async function add() {
   inputs?.[inputs.length - 1]?.focus()
 }
 
+function moveTo(from: number, to: number) {
+  refusals.splice(to, 0, ...refusals.splice(from, 1))
+  move(from, to)
+}
+
 async function removeAt(index: number) {
+  refusals.splice(index, 1)
   remove(index)
   await nextTick()
 
@@ -146,7 +166,7 @@ async function removeAt(index: number) {
             :last="index === fields.length - 1"
             :scrolling="field.value.scroll !== 'fixed'"
             :disabled="submitting"
-            @move="(to) => move(index, to)"
+            @move="(to) => moveTo(index, to)"
             @remove="removeAt(index)"
           />
         </li>

@@ -35,6 +35,13 @@ export function validationErrors(error: unknown): { field: string; message: stri
   )
 }
 
+/** Whether the resource is gone: 404, or 403 for the one of someone else. */
+export function isMissing(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status
+
+  return status === 403 || status === 404
+}
+
 function firstErrorText(error: unknown, key: 'message' | 'code'): string | null {
   const response = (error as { response?: unknown })?.response
   const errors = (response as { errors?: unknown })?.errors

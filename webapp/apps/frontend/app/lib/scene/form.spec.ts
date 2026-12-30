@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { SceneConfig, TextValues, ValidSceneForm } from './form'
-import { NEW_TEXT, placeErrors, sceneFormSchema, toFormValues, toSceneConfig } from './form'
+import { toTypedSchema } from '../../utils/typedSchema'
+import {
+  NEW_TEXT,
+  placeErrors,
+  sceneFormSchema,
+  toFormValues,
+  toRefusals,
+  toSceneConfig,
+  withRefusals,
+} from './form'
 
 const schema = sceneFormSchema({
   required: 'required',
@@ -159,5 +168,45 @@ describe('placeErrors', () => {
       fields: {},
       others: ['Refused'],
     })
+  })
+})
+
+describe('withRefusals', () => {
+  const refused = [valid, { ...valid, text: 'Date', x: 7 }]
+  const refusals = toRefusals({ 'nodes[0].text': 'no clock', 'nodes[1].x': 'no 7' }, refused)
+
+  const errorsWith = async (nodes: Partial<TextValues>[], known = refusals) => {
+    const { errors } = await withRefusals(toTypedSchema(schema), () => known).parse({
+      nodes: nodes as TextValues[],
+    })
+
+    return Object.fromEntries(errors.map(({ path, errors: [message] }) => [path, message]))
+  }
+
+  it('108-3 keeps every refusal when another field changes', async () => {
+    const nodes = [valid, { ...refused[1], y: 5 }]
+
+    expect(await errorsWith(nodes)).toEqual({ 'nodes[0].text': 'no clock', 'nodes[1].x': 'no 7' })
+  })
+
+  it('108-3 drops only the refusal of the field that changes', async () => {
+    expect(await errorsWith([{ ...valid, text: 'Hour' }, refused[1]!])).toEqual({
+      'nodes[1].x': 'no 7',
+    })
+  })
+
+  it('108-3 keeps the refusals while another field is invalid', async () => {
+    expect(await errorsWith([{ ...valid, y: undefined }, refused[1]!])).toMatchObject({
+      'nodes[0].text': 'no clock',
+      'nodes[0].y': expect.any(String),
+      'nodes[1].x': 'no 7',
+    })
+  })
+
+  it('108-3 lets a corrected form through, with its values', async () => {
+    const nodes = [{ ...valid, text: 'Hour' }]
+    const result = await withRefusals(toTypedSchema(schema), () => refusals).parse({ nodes })
+
+    expect(result).toEqual({ value: { nodes }, errors: [] })
   })
 })
