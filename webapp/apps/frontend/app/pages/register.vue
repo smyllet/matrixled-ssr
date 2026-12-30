@@ -15,8 +15,6 @@ let createdAccount = ref<Route.Response<'auth.new_account.store'>['data'] | null
 let registerError = ref<string | null>(null)
 
 const { data: signupOpen } = useSignupOpen()
-const refusedAsClosed = ref(false)
-const signupClosed = computed(() => refusedAsClosed.value || signupOpen.value === false)
 
 const formSchema = computed(() =>
   toTypedSchema(
@@ -49,7 +47,7 @@ const onSubmit = form.handleSubmit(async (values) => {
 
   if (error) {
     if (errorCode(error) === 'E_SIGNUP_CLOSED') {
-      refusedAsClosed.value = true
+      signupOpen.value = false
     } else if (
       error.isStatus(422) &&
       error.response.errors.find((e) => e.field === 'email' && e.rule === 'database.unique')
@@ -93,7 +91,7 @@ const onSubmit = form.handleSubmit(async (values) => {
         </UiAlertDescription>
       </UiAlert>
 
-      <UiAlert v-if="signupClosed">
+      <UiAlert v-if="signupOpen === false">
         <LockIcon />
         <UiAlertTitle>{{ t('pages.register.closed.title') }}</UiAlertTitle>
         <UiAlertDescription>
