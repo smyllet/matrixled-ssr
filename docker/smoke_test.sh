@@ -158,7 +158,7 @@ wait_for_renderer
 client device-offline
 start --force-recreate
 wait_for /health/live
-docker logs "$(compose ps -q matrixled-webapp)" 2>&1 | grep -q 'Already up to date' ||
+grep -q 'Already up to date' < <(docker logs "$(compose ps -q matrixled-webapp)" 2>&1) ||
   failed "109-4: the second deployment did not run the migrations"
 passed "109-4: the second deployment ran them again, with nothing to apply"
 client resources 109-5 "the account, the device and the scene survive the recreation"
