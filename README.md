@@ -64,6 +64,7 @@ Commencer par le [glossaire](docs/GLOSSARY.md) puis l'[architecture](docs/ARCHIT
 | [SELF-HOSTING.md](docs/SELF-HOSTING.md) | Contrat d'un renderer tiers |
 | [SIMULATOR.md](docs/SIMULATOR.md) | Simulateur, implémentation de référence |
 | [HARDWARE.md](docs/HARDWARE.md) | Matériel, brochage, alimentation |
+| [hardware/](hardware/README.md) | Boîtier à imprimer : échantillons de façade |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | Bande passante, budgets, méthode de mesure |
 
 **Les décisions sont rediscutables.** Chaque ADR nomme l'alternative écartée et pourquoi, précisément pour
