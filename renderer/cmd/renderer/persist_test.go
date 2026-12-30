@@ -245,30 +245,58 @@ func TestKeepSaved(t *testing.T) {
 	})
 }
 
-func TestSuperseded(t *testing.T) {
-	t.Run("a superseded renderer leaves the state file to the one that took over", func(t *testing.T) {
-		supersede := make(chan struct{})
-		platform := platformSyncingThen(t, func(conn *websocket.Conn) {
-			<-supersede
-			conn.Close(4001, "superseded")
+func TestStateFileOnceRefused(t *testing.T) {
+	const replaced = "saved by another instance"
+	for _, refusal := range []struct {
+		name string
+		code websocket.StatusCode
+		kept bool
+	}{
+		{"a superseded renderer leaves the state file to the one that took over", 4001, true},
+		{"a revoked renderer still saves its state", 4003, false},
+	} {
+		t.Run(refusal.name, func(t *testing.T) {
+			refuse := make(chan struct{})
+			platform := platformSyncingThen(t, func(conn *websocket.Conn) {
+				<-refuse
+				conn.Close(refusal.code, "")
+			})
+			defer platform.Close()
+			path := newStatePath(t)
+			result, stop, logs := startRenderer(t, platform.URL, path)
+			waitForFile(t, path)
+			if err := os.WriteFile(path, []byte(replaced), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			close(refuse)
+			logs.waitFor(t, "serving the last registry")
+			stop()
+			if err := waitFor(t, "end of the renderer", result); err != nil {
+				t.Error(err)
+			}
+			if data, err := os.ReadFile(path); err != nil || (string(data) == replaced) != refusal.kept {
+				t.Errorf("file = %.100s, %v", data, err)
+			}
 		})
-		defer platform.Close()
-		path := newStatePath(t)
-		result, stop, logs := startRenderer(t, platform.URL, path)
-		waitForFile(t, path)
-		const newer = "saved by the new instance"
-		if err := os.WriteFile(path, []byte(newer), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		close(supersede)
-		logs.waitFor(t, "serving the last registry")
-		stop()
-		if err := waitFor(t, "end of the renderer", result); err != nil {
-			t.Error(err)
-		}
-		if data, err := os.ReadFile(path); err != nil || string(data) != newer {
-			t.Errorf("file = %.100s, %v", data, err)
-		}
+	}
+
+	t.Run("a superseded renderer no longer saves at regular intervals", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			log := slog.New(slog.DiscardHandler)
+			devices := device.NewServer(device.Options{Log: log})
+			defer devices.Close()
+			devices.Apply(exampleRegistry(t))
+			file := state.File{Path: newStatePath(t)}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var superseded atomic.Bool
+			superseded.Store(true)
+			go keepSaved(ctx, file, devices, nil, &superseded, log)
+			time.Sleep(2 * saveInterval)
+			if _, err := os.Stat(file.Path); err == nil {
+				t.Error("saved once superseded")
+			}
+		})
 	})
 }
 

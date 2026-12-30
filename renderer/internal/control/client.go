@@ -77,16 +77,17 @@ type Client struct {
 }
 
 // Run connects, and connects again, until ctx is done or the platform refuses for
-// good. It returns nil in the first case, a *Refused in the second.
+// good. It returns nil in the first case, a *Refused in the second, even when ctx is
+// done at the same time.
 func (c *Client) Run(ctx context.Context) error {
 	attempt := 0
 	for {
 		err := c.connect(ctx, func() { attempt = 0 })
-		if ctx.Err() != nil {
-			return nil
-		}
 		if refused, ok := errors.AsType[*Refused](err); ok {
 			return refused
+		}
+		if ctx.Err() != nil {
+			return nil
 		}
 		delay := retryDelay(attempt, rand.Float64())
 		attempt++
