@@ -6,15 +6,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiUrl: process.env.NUXT_PUBLIC_API_URL || '/',
-      /**
-       * Local development only: a public value is readable in the served page.
-       * Set by `NUXT_PUBLIC_SIMULATOR_RENDERER_URL` and
-       * `NUXT_PUBLIC_SIMULATOR_DEVICE_TOKEN`, see `.env.example`.
-       */
-      simulator: {
-        rendererUrl: '',
-        deviceToken: '',
-      },
     },
   },
   modules: ['@nuxtjs/tailwindcss', 'shadcn-nuxt', '@nuxtjs/i18n', '@nuxtjs/color-mode'],

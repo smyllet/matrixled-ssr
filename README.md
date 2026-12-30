@@ -44,7 +44,7 @@ La plateforme fournit un **renderer par défaut** mutualisé, et prévoit que le
 | Spécifications | À jour |
 | Renderer Go | Partiel : sert les devices que la plateforme lui assigne, toute scène affichant la même mire. Ni persistance du registre, ni remontée d'état, ni `DELTA_FRAME` |
 | Firmware | Minimal : affiche les frames sur la dalle, WiFi, adresse du renderer et token venant de la configuration locale. Ni bootstrap, ni `STATUS_UPDATE` |
-| Simulateur | Minimal : une page qui affiche les frames, adresse et token venant de la configuration locale. Ni choix du device, ni `STATUS_UPDATE` |
+| Simulateur | Partiel : une page qui ouvre un device simulateur, par rotation du credential et bootstrap, et affiche les frames. Ni `STATUS_UPDATE`, ni reconnexion automatique |
 
 Le code est en retard sur les specs : celles-ci décrivent la cible. L'écart se lit dans les
 [issues](https://github.com/smyllet/matrixled-ssr/issues), et dans les notes « État actuel » des specs concernées.

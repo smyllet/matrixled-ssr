@@ -8,15 +8,7 @@ definePageMeta({
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 
-const { data: devices, pending } = useAsyncData('devices', async () => {
-  const [data, error] = await $api.request('devices.index', {}).safe()
-
-  if (error) {
-    return []
-  }
-
-  return data.data
-})
+const { data: devices, pending } = useDevices()
 
 /**
  * Scenes and renderers are read under the very keys their own pages use, so

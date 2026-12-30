@@ -104,10 +104,23 @@
     "simulator": {
       "title": "Simulator",
       "canvas": "Image received from the renderer",
+      "device": {
+        "label": "Simulator device",
+        "placeholder": "Select a device",
+        "hint": "Connecting renews the token of this device: a simulator open on it elsewhere is disconnected."
+      },
+      "empty": {
+        "title": "No simulator device",
+        "description": "The simulator only opens devices of the simulator kind, so that it never cuts a panel. Create one from the devices page.",
+        "action": "Go to devices"
+      },
       "phase": {
         "disconnected": "Disconnected",
+        "rotating": "Requesting a token…",
+        "bootstrapping": "Looking for the renderer…",
         "connecting": "Connecting…",
         "handshake": "Handshake…",
+        "retrying": "The renderer does not know the new token yet, retrying…",
         "connected": "Connected"
       },
       "actions": {
@@ -121,23 +134,40 @@
         "receivedFps": "Received FPS",
         "lastSequence": "Last sequence"
       },
-      "notConfigured": {
-        "title": "The simulator is not configured",
-        "description": "Set these two variables in webapp/apps/frontend/.env, starting from .env.example, then restart the dashboard:",
-        "localOnly": "For local development only: their value can be read in the served page."
-      },
       "errors": {
+        "rendererOffline": {
+          "title": "The renderer is offline",
+          "description": "The token was not renewed: the renderer of this device has no control connection to the platform, so it could not learn the new one. Start it, or assign another renderer to the device, then connect again."
+        },
+        "rotationFailed": {
+          "title": "No token obtained",
+          "description": "The platform did not renew the token of this device. Check that the device still exists and that the dashboard is reachable, then connect again."
+        },
+        "tokenReplaced": {
+          "title": "Token already replaced",
+          "description": "The platform refuses the token it just issued: this device was probably opened in another tab meanwhile. Connect again to take it back."
+        },
+        "bootstrapFailed": {
+          "title": "Renderer address not obtained",
+          "description": "The platform did not answer the request that gives the address of the renderer. Try again in a moment."
+        },
+        "noUsableUrl": {
+          "title": "No usable renderer address",
+          "causes": {
+            "noneDeclared": "The renderer of this device has not declared any address. It has probably never connected to the platform.",
+            "insecureOnly": "The renderer only declares unencrypted ws:// addresses, and the browser forbids them from a page served over HTTPS. The renderer must declare a wss:// address, or the dashboard be opened over HTTP.",
+            "invalid": "None of the addresses declared by the renderer is a ws:// or wss:// URL."
+          }
+        },
         "unreachable": {
           "title": "Renderer unreachable",
-          "description": "The connection could not be opened. Check that the renderer is running and that its address is right."
+          "description": "None of the addresses below could be opened. The renderer is probably stopped, or on a network this browser cannot reach.",
+          "certificate": "For a wss:// address, the browser may also be refusing the certificate: it only accepts one it trusts, never a self-signed one."
         },
+        "authenticationRefused": "The renderer does not know the token that was just issued. It may not be the one this device is assigned to, or it has not received the new token.",
         "closed": {
           "title": "Connection lost",
           "description": "The renderer closed the connection without giving a reason (code {code}). It may have stopped."
-        },
-        "invalidSettings": {
-          "title": "Unusable configuration",
-          "description": "The renderer address must be a ws:// or wss:// URL the browser accepts from this page, and the token must be ASCII, 255 bytes at most."
         },
         "invalidMessage": {
           "title": "Invalid message received from the renderer",
@@ -162,7 +192,13 @@
           "unknownDevice": "Unknown or revoked device",
           "leaseExpired": "Lease expired: the renderer lost contact with the platform",
           "unknown": "Unknown error"
-        }
+        },
+        "unknownDevice": "The token was renewed elsewhere, from another tab or the dashboard, or the device was deleted or is no longer assigned to this renderer."
+      },
+      "loadFailed": {
+        "title": "Devices could not be loaded",
+        "description": "The platform did not return the list of your devices.",
+        "action": "Retry"
       }
     }
   },

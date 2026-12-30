@@ -1,39 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { FullFrame } from './codec'
-import { fromHex, toHex } from './hex'
+import { FakeWebSocket } from './fakeWebSocket'
+import { toHex } from './hex'
 import { DeviceSession } from './session'
 
 const CONFIG = '020140002000801e0a00'
-
-class FakeWebSocket {
-  static last: FakeWebSocket
-
-  binaryType = 'blob'
-  sent: Uint8Array[] = []
-  closed = false
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: unknown }) => void) | null = null
-  onclose: ((event: { code: number }) => void) | null = null
-
-  constructor(readonly url: string) {
-    // Same check as the real one, which refuses a malformed address.
-    void new URL(url)
-    FakeWebSocket.last = this
-  }
-
-  send(bytes: Uint8Array) {
-    this.sent.push(bytes)
-  }
-
-  close() {
-    this.closed = true
-  }
-
-  receive(hex: string) {
-    this.onmessage?.({ data: fromHex(hex).buffer })
-  }
-}
 
 function frame(sequence: number, width = 64, height = 32) {
   const bytes = new Uint8Array(9 + width * height * 3)
@@ -80,6 +52,7 @@ function start(url = 'ws://renderer.test:8889/') {
   const session = new DeviceSession({
     url,
     token: 'mxd_test',
+    geometry: { width: 64, height: 32 },
     onChange,
     onFrame: (received) => frames.push(received),
   })
@@ -280,6 +253,17 @@ describe('DeviceSession', () => {
 
     expect(session.phase).toBe('disconnected')
     expect(session.error).toEqual({ kind: 'unreachable' })
+  })
+
+  it('gives up on an address where nothing answers', () => {
+    vi.useFakeTimers()
+    const { session, socket } = start()
+
+    vi.advanceTimersByTime(5000)
+
+    expect(session.error).toEqual({ kind: 'unreachable' })
+    expect(socket.closed).toBe(true)
+    vi.useRealTimers()
   })
 
   it('reports a close without ERROR', () => {

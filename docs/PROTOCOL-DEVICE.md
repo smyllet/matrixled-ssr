@@ -53,6 +53,9 @@ firmware retient `wss://` s'il est présent et `ws://` sinon ; le simulateur ne 
 autorise depuis l'origine de la page qui le sert
 ([ADR-0016](adr/0016-transports-declares-par-le-renderer.md)).
 
+Le device essaie les adresses qu'il retient dans l'ordre de la liste, et passe à la suivante quand la connexion ne
+s'ouvre pas.
+
 Le device **met cette réponse en cache localement** et repart dessus si la plateforme ne répond pas au
 redémarrage suivant. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui contredirait
 l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
