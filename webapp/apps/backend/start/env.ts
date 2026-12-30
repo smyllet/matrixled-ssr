@@ -22,6 +22,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   APP_KEY: Env.schema.secret(),
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
 
+  /**
+   * Opens or closes sign-up. Left out, it is open except in production: see
+   * config/signup.ts
+   */
+  SIGNUP_ENABLED: Env.schema.boolean.optional(),
+
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),
 

@@ -8,6 +8,12 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'auth.new_account.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/auth/signup',
+    tokens: [[0,"api"],[0,"v1"],[0,"auth"],[0,"signup"]],
+    types: placeholder as Registry['auth.new_account.show']['types'],
+  },
   'auth.new_account.store': {
     methods: ["POST"],
     pattern: '/api/v1/auth/signup',
