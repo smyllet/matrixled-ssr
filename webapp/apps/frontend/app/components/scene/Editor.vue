@@ -6,6 +6,7 @@ import {
   TEXT_MAXIMUM_LENGTH,
   placeErrors,
   sceneFormSchema,
+  standingRefusals,
   toFormValues,
   toRefusals,
   toSceneConfig,
@@ -63,7 +64,11 @@ watch(
   }
 )
 
+let sent = false
+
 const save = form.handleSubmit(async (values) => {
+  sent = true
+
   const [data, error] = await $api
     .request('scenes.patch', {
       params: { id: props.scene.id },
@@ -103,10 +108,18 @@ const formElement = useTemplateRef('formElement')
 async function onSubmit() {
   saved.value = false
   failure.value = null
-  // The API judges the whole configuration again.
+  sent = false
+
+  // The API judges the whole configuration again, unless the form holds it back.
+  const known = refusals
   refusals = []
 
   await save()
+
+  if (!sent) {
+    refusals = known
+    form.setErrors(standingRefusals(known, form.values.nodes ?? []))
+  }
 
   // The fields are enabled again, hence focusable, only once this has rendered.
   await nextTick()

@@ -203,6 +203,16 @@ describe('withRefusals', () => {
     })
   })
 
+  it('108-3 forgets the refused speed of a text made fixed, not of a scrolling one', async () => {
+    const scrolling: TextValues = { ...valid, scroll: 'left', speed: 35 }
+    const known = toRefusals({ 'nodes[0].speed': 'too fast' }, [scrolling])
+
+    expect(await errorsWith([{ ...scrolling, scroll: 'right' }], known)).toEqual({
+      'nodes[0].speed': 'too fast',
+    })
+    expect(await errorsWith([{ ...scrolling, scroll: 'fixed' }], known)).toEqual({})
+  })
+
   it('108-3 lets a corrected form through, with its values', async () => {
     const nodes = [{ ...valid, text: 'Hour' }]
     const result = await withRefusals(toTypedSchema(schema), () => refusals).parse({ nodes })

@@ -210,6 +210,24 @@ export function toRefusals(
 }
 
 /**
+ * The refusals whose field still holds the refused value, by form field. The speed
+ * of a fixed text is left out: its field is hidden, and it is not sent.
+ */
+export function standingRefusals(
+  refusals: Refusals,
+  nodes: Partial<Record<keyof TextValues, unknown>>[]
+): Record<string, string> {
+  return Object.fromEntries(
+    refusals.flatMap((refused, index) =>
+      refused
+        .filter(({ field, value }) => nodes[index]?.[field] === value)
+        .filter(({ field }) => field !== 'speed' || nodes[index]?.scroll !== 'fixed')
+        .map(({ field, message }) => [`nodes[${index}].${field}`, message])
+    )
+  )
+}
+
+/**
  * Makes a schema report the refusals of the API too, each one as long as its field
  * holds the refused value. vee-validate replaces the messages of the whole form
  * at every change: a schema ignoring the refusals would erase them all.
@@ -220,10 +238,8 @@ export function withRefusals(schema: TypedSceneForm, refusals: () => Refusals): 
 
     async parse(values, context) {
       const result = await schema.parse(values, context)
-      const standing = refusals().flatMap((refused, index) =>
-        refused
-          .filter(({ field, value }) => values.nodes?.[index]?.[field] === value)
-          .map(({ field, message }) => ({ path: `nodes[${index}].${field}`, errors: [message] }))
+      const standing = Object.entries(standingRefusals(refusals(), values.nodes ?? [])).map(
+        ([path, message]) => ({ path, errors: [message] })
       )
 
       return standing.length === 0 ? result : { errors: [...result.errors, ...standing] }
