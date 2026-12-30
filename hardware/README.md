@@ -15,14 +15,16 @@ cd hardware
 uv run coupons.py
 ```
 
-`build/` reçoit `coupons.3mf`, les quatre échantillons à imprimer, et un fichier STEP par échantillon, à ouvrir dans un
-logiciel de CAO. Ce dossier est ignoré par git.
+`build/` reçoit `coupons-1.3mf` et `coupons-2.3mf`, deux séries de quatre échantillons à imprimer, et un fichier STEP par
+échantillon, à ouvrir dans un logiciel de CAO. Ce dossier est ignoré par git.
 
 ## Les échantillons
 
-Chacun couvre 16 × 16 pixels, dans un coin de la dalle. Une couche claire diffuse la lumière, une grille noire sépare
-les pixels, et les deux sont imprimées ensemble : il ne reste aucun jour entre elles. Les encoches sur le côté donnent
-le numéro.
+Chacun couvre 15 × 15 pixels, dans un coin de la dalle : les quatre d'une série tiennent dessus en même temps. Une
+couche claire diffuse la lumière, une grille noire sépare les pixels, et les deux sont imprimées ensemble : il ne reste
+aucun jour entre elles. Les encoches sur le côté donnent le numéro.
+
+**Série 1**, parois de 0,5 mm :
 
 | Encoches | Profondeur de la grille | Couche claire |
 |----------|-------------------------|---------------|
@@ -31,17 +33,30 @@ le numéro.
 | 3 | 5 mm | 0,2 mm |
 | 4 | 5 mm | 0,4 mm |
 
-Une grille profonde devrait donner des carrés plus uniformes mais moins lumineux, une couche épaisse aussi. C'est ce que
-l'essai doit départager.
+Le **2** est le meilleur : il diffuse bien et reste lumineux. Mais la grille se voit trop et les pixels paraissent petits,
+car les parois noires touchent la couche claire.
+
+**Série 2**, à partir du 2, avec une grille de 3 mm et des parois de 0,42 mm. Le haut des parois peut être clair lui
+aussi : la lumière s'étale alors au-dessus d'elles, juste derrière la façade, et le noir la bloque plus bas.
+
+| Encoches | Couche claire | Haut clair des parois |
+|----------|---------------|-----------------------|
+| 5 | 0,4 mm | aucun |
+| 6 | 0,4 mm | 0,6 mm |
+| 7 | 0,4 mm | 1,2 mm |
+| 8 | 0,6 mm | 0,6 mm |
+
+Plus le haut clair est grand, plus les pixels devraient s'élargir, et plus la couleur risque de déborder sur le voisin.
 
 ## Imprimer
 
-1. Ouvrir `coupons.3mf`. Il contient quatre objets de deux pièces chacun : donner le filament **clair** à `diffuser` et le
-   **noir** à `grid`.
+1. Ouvrir le fichier de la série. Il contient quatre objets de deux pièces chacun : donner le filament **clair** à
+   `diffuser` et le **noir** à `grid`.
 2. Buse de 0,4, couches de **0,2 mm, première couche comprise**, générateur de parois **Arachne**, sans support.
 3. Garder l'orientation du fichier : la face visible est contre le plateau et en prend la texture.
 4. Dans l'aperçu, vérifier que les parois de la grille apparaissent toutes, en une ligne, et que la première couche est
-   entièrement claire.
+   entièrement claire. Du noir sur la première couche veut dire que le logiciel a séparé les deux pièces et posé la
+   grille sur le plateau, comme le fait PrusaSlicer.
 
 ## Comparer
 

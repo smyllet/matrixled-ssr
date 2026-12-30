@@ -4,9 +4,12 @@
 # ///
 """Test coupons for the pixel front of the panel.
 
-Each coupon covers a corner of 16x16 pixels: a thin light layer that diffuses, and a
+Each coupon covers a corner of 15x15 pixels: a thin light layer that diffuses, and a
 black grid behind it, printed together, visible face on the bed. A lip on two sides
 hooks onto the corner of the panel, so that the grid lines up with the LEDs.
+
+The top of the walls can be light too: this collar lets each pixel spread over the
+walls just behind the front, while the black part below still stops the light.
 
     uv run coupons.py    # writes build/
 """
@@ -21,8 +24,7 @@ import cadquery as cq
 PITCH = 3.0
 LED = 2.1
 
-PIXELS = 16
-WALL = 0.5  # a single line of a 0.4 nozzle, and 0.2 of clearance around each LED
+PIXELS = 15  # not 16: the last wall goes past the last pixel, so two would not fit in the height
 LIP = 1.6
 LIP_DEPTH = 4.0  # how far the lip goes down the side of the panel
 CLEARANCE = 0.15  # between the lip and the side of the panel
@@ -36,16 +38,26 @@ OUT = Path(__file__).parent / "build"
 @dataclass(frozen=True)
 class Coupon:
     number: int  # as many notches on the side of the coupon
-    grid: float  # depth of the grid, from the panel to the diffuser
+    grid: float  # depth of the grid, from the panel to the diffuser, collar included
     diffuser: float
+    wall: float = 0.5  # a single line of a 0.4 nozzle
+    collar: float = 0.0  # height of the light part of the walls, against the diffuser
 
 
-COUPONS = [
-    Coupon(1, grid=3.0, diffuser=0.2),
-    Coupon(2, grid=3.0, diffuser=0.4),
-    Coupon(3, grid=5.0, diffuser=0.2),
-    Coupon(4, grid=5.0, diffuser=0.4),
-]
+SERIES = {
+    1: [
+        Coupon(1, grid=3.0, diffuser=0.2),
+        Coupon(2, grid=3.0, diffuser=0.4),
+        Coupon(3, grid=5.0, diffuser=0.2),
+        Coupon(4, grid=5.0, diffuser=0.4),
+    ],
+    2: [
+        Coupon(5, grid=3.0, diffuser=0.4, wall=0.42),
+        Coupon(6, grid=3.0, diffuser=0.4, wall=0.42, collar=0.6),
+        Coupon(7, grid=3.0, diffuser=0.4, wall=0.42, collar=1.2),
+        Coupon(8, grid=3.0, diffuser=0.6, wall=0.42, collar=0.6),
+    ],
+}
 
 
 def box(x0, y0, z0, x1, y1, z1):
@@ -55,7 +67,7 @@ def box(x0, y0, z0, x1, y1, z1):
 def build(coupon):
     """Returns the diffuser and the grid. The origin is the corner of the panel."""
     low = -CLEARANCE - LIP
-    high = SIZE + WALL / 2
+    high = SIZE + coupon.wall / 2
     back = coupon.diffuser + coupon.grid  # where the panel rests
     top = back + LIP_DEPTH
 
@@ -65,9 +77,14 @@ def build(coupon):
     cells = (
         cq.Workplane("XY", origin=(SIZE / 2, SIZE / 2, coupon.diffuser))
         .rarray(PITCH, PITCH, PIXELS, PIXELS)
-        .rect(PITCH - WALL, PITCH - WALL)
+        .rect(PITCH - coupon.wall, PITCH - coupon.wall)
         .extrude(coupon.grid)
     )
+    if coupon.collar:
+        edge = -coupon.wall / 2  # the lip stays black
+        collar = box(edge, edge, coupon.diffuser, high, high, coupon.diffuser + coupon.collar)
+        grid = grid.cut(collar)
+        diffuser = diffuser.union(collar.cut(cells))
     grid = grid.cut(cells)
     grid = grid.union(box(low, low, back, -CLEARANCE, high, top))
     grid = grid.union(box(low, low, back, high, -CLEARANCE, top))
@@ -82,8 +99,8 @@ def build(coupon):
 
 
 def check(coupon, diffuser, grid):
-    assert PITCH - WALL > LED, "the walls would rest on the LEDs"
-    for depth in (coupon.grid, coupon.diffuser):
+    assert PITCH - coupon.wall > LED, "the walls would rest on the LEDs"
+    for depth in (coupon.grid, coupon.diffuser, coupon.collar):
         assert abs(depth / LAYER - round(depth / LAYER)) < 1e-6, "not a whole number of layers"
     for part in (diffuser, grid):
         assert part.val().isValid() and part.solids().size() == 1
@@ -127,7 +144,7 @@ def write_3mf(path, parts):
         first = 10 * (i + 1)
         objects.append(mesh_xml(first, diffuser, 0, offset))
         objects.append(mesh_xml(first + 1, grid, 1, offset))
-        name = f"{coupon.number} - grid {coupon.grid} - diffuser {coupon.diffuser}"
+        name = f"{coupon.number} - grid {coupon.grid} - diffuser {coupon.diffuser} - collar {coupon.collar}"
         objects.append(
             f'<object id="{first + 2}" name="{name}" type="model"><components>'
             f'<component objectid="{first}"/><component objectid="{first + 1}"/></components></object>'
@@ -162,18 +179,19 @@ def write_3mf(path, parts):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    parts = []
-    for coupon in COUPONS:
-        diffuser, grid = build(coupon)
-        check(coupon, diffuser, grid)
-        parts.append((coupon, diffuser, grid))
+    for series, coupons in SERIES.items():
+        parts = []
+        for coupon in coupons:
+            diffuser, grid = build(coupon)
+            check(coupon, diffuser, grid)
+            parts.append((coupon, diffuser, grid))
 
-        assembly = cq.Assembly(name=f"coupon-{coupon.number}")
-        assembly.add(diffuser, name="diffuser", color=cq.Color("white"))
-        assembly.add(grid, name="grid", color=cq.Color("black"))
-        assembly.export(str(OUT / f"coupon-{coupon.number}.step"))
-    write_3mf(OUT / "coupons.3mf", parts)
-    print(f"{len(parts)} coupons written to {OUT}")
+            assembly = cq.Assembly(name=f"coupon-{coupon.number}")
+            assembly.add(diffuser, name="diffuser", color=cq.Color("white"))
+            assembly.add(grid, name="grid", color=cq.Color("black"))
+            assembly.export(str(OUT / f"coupon-{coupon.number}.step"))
+        write_3mf(OUT / f"coupons-{series}.3mf", parts)
+    print(f"{len(SERIES)} series written to {OUT}")
 
 
 if __name__ == "__main__":
