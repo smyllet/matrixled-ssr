@@ -1,6 +1,7 @@
 # ADR-0021 — Le simulateur obtient son credential par rotation à l'ouverture
 
-**Statut** : Accepté — 2026-08-31
+**Statut** : Accepté — 2026-08-31. La règle qui réserve au simulateur de rejouer un credential refusé est remplacée par
+[ADR-0029](0029-un-refus-du-renderer-rappelle-le-bootstrap.md) ; le reste s'applique.
 
 ## Contexte
 

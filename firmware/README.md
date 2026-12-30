@@ -5,8 +5,7 @@ Demande à la plateforme l'adresse de son renderer, reçoit ses frames par le
 
 Il est **partiel** : une dalle 64×32 sur une Adafruit MatrixPortal S3, le WiFi, l'adresse de la plateforme et le token
 étant compilés dans le firmware. Il affiche les `FULL_FRAME` et les `DELTA_FRAME`, en `ws://` ou `wss://` : ni
-`STATUS_UPDATE`, ni mise à jour à distance. Il ne demande son renderer qu'au démarrage : après une réassignation, appuyer
-sur RESET.
+`STATUS_UPDATE`, ni mise à jour à distance.
 
 **Un firmware antérieur à la réception des `DELTA_FRAME` est à reflasher** : il ferme la connexion à la première qu'il
 reçoit, donc juste après la première image, puis recommence à chaque reconnexion.
@@ -119,8 +118,8 @@ Les premières lignes manquent si le moniteur s'ouvre trop tard. Ni le token ni 
 | Violet | `DEVICE_HELLO` envoyé, `CONFIG` attendu |
 | Vert | Affichage |
 | Orange | WiFi, plateforme ou renderer injoignable ou perdu, ou aucune adresse de renderer : nouvel essai prévu |
-| Rouge | Erreur du renderer, message invalide, ou device déclaré avec une autre taille de dalle : nouvel essai prévu |
-| Rouge clignotant | Arrêt : la raison est répétée dans le journal |
+| Rouge | Erreur du renderer, token refusé par lui compris, message invalide, ou device déclaré avec une autre taille de dalle : nouvel essai prévu |
+| Rouge clignotant | Arrêt, par exemple sur un token refusé par la plateforme : la raison est répétée dans le journal |
 
 ## Démarrage sans la plateforme
 
@@ -138,9 +137,17 @@ ci-dessous s'appliquent une fois toutes les adresses essayées.
 Les délais sont de 1, 2, 4, 8, 16 puis 24 s, allongés d'une part aléatoire d'un quart au plus, donc 30 s au
 maximum. Ils repartent de 1 s après 10 s d'affichage continu. La dernière image reste affichée.
 
-Un token refusé ou révoqué, par la plateforme (`401`) ou par le renderer (`ERROR 0x04` ou `0x09`), arrête les essais :
-le pixel clignote en rouge. Mettre dans `settings.h` le token actuel du device, puis flasher, ou appuyer sur RESET si le
-token était bon. Les autres erreurs donnent lieu à un nouvel essai.
+Le firmware redemande l'adresse de son renderer à la plateforme dans deux cas, et le journal dit lequel :
+
+- le renderer a refusé le token (`ERROR 0x04` ou `0x09`), par exemple après une réassignation :
+  `Asking again: the renderer refused the token of the device` ;
+- 5 tentatives d'affilée ont échoué, le WiFi étant connecté : `Asking again: 5 failed attempts in a row`.
+
+Si la plateforme est injoignable, il essaie la dernière adresse connue. Les règles complètes sont dans
+[PROTOCOL-DEVICE.md](../docs/PROTOCOL-DEVICE.md#reconnexion).
+
+Seul un token refusé par la plateforme (`401`) arrête les essais : le pixel clignote en rouge. Mettre dans `settings.h`
+le token actuel du device, puis flasher, ou appuyer sur RESET si le token était bon.
 
 Ces limites sont propres au firmware, la spec ne les fixe pas :
 
@@ -164,8 +171,18 @@ Ces limites sont propres au firmware, la spec ne les fixe pas :
 4. **Perte du WiFi** : couper le point d'accès, puis le rétablir. Même résultat.
 5. **Démarrage sans la plateforme** : après un démarrage normal, arrêter `pnpm dev:lan`, laisser le renderer tourner et
    appuyer sur RESET. Le journal indique `Using the last known address` et la scène s'affiche.
-6. **Réassignation** : relancer la plateforme, assigner le device à un autre renderer dans le dashboard, puis appuyer sur
-   RESET. Le journal montre la nouvelle adresse, sans flash.
+6. **Réassignation, device connecté** : relancer la plateforme et assigner le device à un autre renderer lancé, dans le
+   dashboard. Le journal montre le refus `0x09`, `Asking again` puis la nouvelle adresse, et la scène revient sans
+   RESET.
+7. **Réassignation, device hors ligne** : couper le point d'accès, réassigner le device, puis rétablir le WiFi. Même
+   résultat, avec un refus `0x04`.
+8. **Plateforme injoignable** : arrêter `pnpm dev:lan` juste après avoir réassigné le device hors ligne, puis rétablir
+   le WiFi. Le journal alterne `Asking again` et le refus de l'ancien renderer, avec des délais qui s'allongent.
+   Relancer la plateforme : la scène revient.
+9. **Changement d'adresse du renderer** : le relancer sur un autre port, dans `RENDERER_LISTEN_ADDR` et
+   `RENDERER_ENDPOINTS`. Après 5 échecs, le journal montre la nouvelle adresse et la scène revient.
+10. **Token régénéré** : régénérer le token du device dans le dashboard. Le journal montre le refus `0x09`,
+    `Asking again`, puis l'arrêt, et le pixel clignote en rouge. Flasher le nouveau token pour repartir.
 
 ## Tester
 
@@ -178,7 +195,7 @@ pio test -e native -f test_codec    # une seule suite
 
 | Dossier | Contenu |
 |---------|---------|
-| `lib/device_core` | Adresses, réponse de la plateforme et son cache, codec, session, couleurs, mire et délais, sans Arduino. Codec testé contre les [vecteurs partagés](../protocol/vectors/README.md) |
+| `lib/device_core` | Adresses, réponse de la plateforme, son cache et quand la redemander, codec, session, couleurs, mire et délais, sans Arduino. Codec testé contre les [vecteurs partagés](../protocol/vectors/README.md) |
 | `src/main.cpp` | L'adaptateur : WiFi, dalle, pixel de statut, journal, enchaînement des phases |
 | `src/platform_client` | La requête HTTP à la plateforme |
 | `src/cache_store` | Le cache, en flash |

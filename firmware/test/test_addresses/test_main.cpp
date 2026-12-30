@@ -44,10 +44,7 @@ static void test_5_1_skips_what_it_cannot_use() {
 
 static void test_5_1_tries_each_address_once_before_waiting() {
   AddressList list;
-  TEST_ASSERT_TRUE(list.empty());
-
   list.set(selectAddresses({"ws://a", "ws://b", "ws://c"}));
-  TEST_ASSERT_FALSE(list.empty());
   for (int round = 0; round < 2; round++) {
     TEST_ASSERT_EQUAL_STRING("a", list.current().host.c_str());
     TEST_ASSERT_TRUE(list.next());

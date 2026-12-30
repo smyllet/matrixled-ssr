@@ -28,7 +28,8 @@ sans autre référence — par un firmware ESP32 comme par une page web ([SIMULA
 
 ## Bootstrap
 
-Avant toute connexion WebSocket, le device demande à la plateforme l'adresse de son renderer.
+Avant sa première connexion WebSocket, le device demande à la plateforme l'adresse de son renderer. Il la redemande
+quand son renderer le refuse ou reste introuvable : [Reconnexion](#reconnexion) dit quand.
 
 ```http
 GET /api/v1/device/bootstrap
@@ -60,24 +61,25 @@ Un firmware ne se rabat jamais de `wss://` sur `ws://` : dès qu'une adresse `ws
 que celles-là, même si elles échouent. Il vérifie le certificat du renderer et celui de la plateforme
 ([ADR-0028](adr/0028-verification-tls-du-firmware.md)).
 
-Le device **met cette réponse en cache localement** et repart dessus si la plateforme ne répond pas au
-redémarrage suivant. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui contredirait
-l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
+Le device **met cette réponse en cache localement** et repart dessus si la plateforme ne répond pas à un
+appel suivant, au démarrage ou non. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui
+contredirait l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
 
 C'est le seul échange HTTP du cycle de vie d'un device, et le seul en JSON.
 
-Ce que fait un firmware selon la réponse :
+Ce que fait un firmware selon la réponse, au démarrage comme ensuite :
 
 | Réponse | Connexion | Cache |
 |---------|-----------|-------|
 | `200` avec une adresse utilisable et la bonne dalle | Aux adresses reçues | Remplacé, sauf s'il est identique |
 | `200`, `renderer_urls` vide ou sans adresse utilisable | Aucune, nouvel appel après le retrait | Gardé, pas employé |
 | `200`, `panel` différent de la dalle du firmware | Aucune, nouvel appel après le retrait | Gardé, pas employé |
-| `401` | Aucune, le device s'arrête et le signale | Effacé |
+| `401` | Aucune, le device s'arrête et le signale : c'est le seul refus qui l'arrête | Effacé |
 | Tout le reste : pas de réponse, délai dépassé, autre statut, corps invalide ou trop gros | Aux adresses en cache ; sans cache, nouvel appel après le retrait | Gardé |
 
-- **La plateforme fait foi.** Quand elle a répondu sans adresse utilisable, ou avec une autre dalle, le device n'emploie
-  plus son cache avant le démarrage suivant, même si elle devient injoignable.
+- **La plateforme fait foi.** Quand elle a répondu sans adresse utilisable, ou avec une autre dalle, le device ne se
+  connecte plus à l'ancienne adresse, même si elle devient injoignable. Il n'emploie de nouveau son cache qu'après une
+  réponse utilisable ou un redémarrage.
 - **Une redirection n'est pas suivie** : elle enverrait le token ailleurs. Elle compte comme une panne.
 - **Le cache est lié au token, à l'adresse de la plateforme et à la dalle.** Si l'un change, il est ignoré, comme un cache
   corrompu ou d'un autre format. Il ne contient pas le token.
@@ -127,7 +129,7 @@ Un message de plus de 1 024 octets est refusé avec `ERROR 0x01` à tout moment,
 version de `DEVICE_HELLO` ne peut donc dépasser cette taille.
 
 Un renderer qui n'a aucun registre, ni reçu ni relu de son disque, répond `503` à l'ouverture. Il ne connaît aucun
-device, et un `ERROR 0x04` arrêterait pour de bon ceux qui sont valides : le device réessaie, comme pour un renderer
+device, et un `ERROR 0x04` ferait passer pour refusés ceux qui sont valides : le device réessaie, comme pour un renderer
 injoignable.
 
 ### Authentification
@@ -180,7 +182,7 @@ Le token est vérifié d'abord : un token faux reçoit `ERROR 0x04`, bail expir�
 par le [protocole de contrôle](PROTOCOL-CONTROL.md#le-contact-et-le-bail).
 
 `0x0A` n'est ni `0x04` ni `0x09` : le token reste valide, c'est le renderer qui n'est plus en mesure de
-l'affirmer.
+l'affirmer. Ce code ne fait donc pas rappeler le bootstrap à lui seul ; reçu avant `CONFIG`, il compte comme un échec.
 L'état est transitoire et se résout dès que la plateforme redevient joignable. Le device réessaie donc avec un
 retrait exponentiel plafonné, sans considérer son credential comme perdu.
 
@@ -375,6 +377,9 @@ est une source classique de dépassement de lecture.
 | `0x09` | Device inconnu ou révoqué |
 | `0x0A` | Bail expiré : le renderer a perdu le contact avec la plateforme |
 
+`0x04` et `0x09` ne disent pas si le token est révoqué ou si le device a changé de renderer. Le device le demande à la
+plateforme : voir [Reconnexion](#reconnexion).
+
 ---
 
 ## Arbitrage FULL / DELTA
@@ -432,8 +437,25 @@ images.
 Le device reconnecte avec un **retrait exponentiel** — 1 s, 2 s, 4 s… plafonné à 30 s — et une part d'aléa pour
 éviter que plusieurs devices ne se reconnectent en cœur après une coupure.
 
-Un token refusé (`ERROR 0x04` ou `0x09`) n'est pas rejoué : le device s'arrête et le signale. Seul le simulateur
-réessaie, un nombre borné de fois, juste après une rotation qu'il a demandée
+Seule une **session stable**, 10 s d'affichage, ramène le délai à 1 s. Ni une réponse de la plateforme, ni une session
+plus brève ne le font.
+
+Un firmware reprend les adresses qu'il connaît, sauf dans deux cas où il rappelle d'abord le [bootstrap](#bootstrap)
+([ADR-0029](adr/0029-un-refus-du-renderer-rappelle-le-bootstrap.md)) :
+
+- **Son renderer l'a refusé** par `ERROR 0x04` ou `0x09`. Le device a peut-être changé de renderer : il rappelle le
+  bootstrap à la tentative suivante, et se connecte à l'adresse reçue, même si c'est la même. Si la plateforme est
+  injoignable, il essaie la dernière adresse connue, puis rappelle le bootstrap à chaque tentative, jusqu'à une réponse
+  utilisable ou un `CONFIG`.
+- **Cinq tentatives d'affilée ont échoué.** Le renderer a peut-être changé d'adresse. Une tentative échoue quand aucune
+  adresse de la liste n'a mené à un `CONFIG` ; un échec du WiFi ne compte pas. Si la plateforme est injoignable, le
+  device garde ses adresses et rappelle le bootstrap cinq échecs plus tard. Un `CONFIG` remet le compte à zéro, un appel
+  au bootstrap aussi.
+
+Le device ne s'arrête donc jamais sur un refus du renderer, seulement sur un `401` de la plateforme.
+
+Le simulateur ne se reconnecte pas seul : chaque clic sur « Connecter » refait le bootstrap. Il ne réessaie de lui-même,
+un nombre borné de fois, qu'un `ERROR 0x04` reçu juste après une rotation qu'il a demandée
 ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)).
 
 À chaque reconnexion, le cycle complet est rejoué : `DEVICE_HELLO`, `CONFIG`, puis `FULL_FRAME`.

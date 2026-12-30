@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `docs/` is the source of truth for where this project is going, and **it describes an architecture the code only
 partly implements**. Reading the code alone will mislead you: the `Renderer` / `Device` / `Scene` model exists, but
 the Go renderer shows the same test pattern for every scene and sends no status, the simulator sends no
-`STATUS_UPDATE` and does not reconnect, and the firmware asks for its renderer only at startup and sends no
-`STATUS_UPDATE`, with its WiFi, platform address and token compiled in.
+`STATUS_UPDATE` and does not reconnect, and the firmware sends no `STATUS_UPDATE`, with its WiFi, platform address
+and token compiled in.
 
 Start with `docs/GLOSSARY.md` (short, and it prevents the main vocabulary confusion), then
 `docs/ARCHITECTURE.md`. Decisions and their rejected alternatives live in `docs/adr/`.

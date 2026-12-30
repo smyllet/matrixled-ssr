@@ -23,9 +23,7 @@ class AddressList {
     index_ = 0;
   }
 
-  bool empty() const { return addresses_.empty(); }
-
-  // Must not be called on an empty list.
+  // Must not be called before set(), nor after setting an empty list.
   const Url &current() const { return addresses_[index_]; }
 
   // To be called when the current address did not open. Returns false once the list is

@@ -70,8 +70,9 @@ dashboard, en SSE, strictement descendant. Il ne porte qu'un identifiant, le das
 l'API REST ([PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md)). **Ce n'est pas le plan de contrôle**, qui désigne
 strictement renderer ↔ Adonis — malgré une enveloppe de même forme.
 
-**Bootstrap** — La phase de démarrage d'un device : il demande à la plateforme l'adresse de son renderer avant
-de s'y connecter ([ADR-0009](adr/0009-bootstrap-par-redirection.md)).
+**Bootstrap** — L'appel par lequel un device demande à la plateforme l'adresse de son renderer : au démarrage, avant de
+s'y connecter ([ADR-0009](adr/0009-bootstrap-par-redirection.md)), puis quand ce renderer le refuse ou reste introuvable
+([ADR-0029](adr/0029-un-refus-du-renderer-rappelle-le-bootstrap.md)).
 
 **Capacités** — L'ensemble des primitives qu'un renderer sait rendre, qu'il annonce à sa connexion. Adonis
 refuse d'assigner une scène qui les dépasse.
