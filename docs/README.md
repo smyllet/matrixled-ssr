@@ -2,7 +2,7 @@
 
 > **Ces documents décrivent l'architecture cible, que le code n'implémente aujourd'hui qu'en partie.** Le modèle
 > `Renderer` / `Device` / `Scene` existe ; le [renderer Go](../renderer/README.md) sert les devices et les scènes
-> que la plateforme lui envoie, mais n'affiche qu'une mire, sans remontée d'état ; le
+> que la plateforme lui envoie, mais n'affiche que du texte, sans remontée d'état ; le
 > [simulateur](SIMULATOR.md#état-actuel) et le [firmware](../firmware/README.md) sont partiels.
 > L'écart se lit dans les [issues](#travaux-en-cours), et il est censé se réduire : une spec et un code qui
 > divergent sont un défaut, pas un état de fait.
@@ -89,9 +89,9 @@ en anglais, comme le reste du dépôt.
 les fonctionnalités :
 
 - **Le catalogue de primitives de scène.** L'enveloppe est versionnée et validée
-  ([DATA-MODEL.md](DATA-MODEL.md#configuration-de-scène)), son contenu reste ouvert.
+  ([DATA-MODEL.md](DATA-MODEL.md#configuration-de-scène)), il ne contient que `text`.
 - **Le vocabulaire de capacités.** Le mécanisme de négociation est spécifié
-  ([PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#négociation-de-capacités)), les valeurs se rempliront au fil des
+  ([PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md#négociation-de-capacités)), les valeurs se remplissent au fil des
   primitives ajoutées.
 
 **Non tranché.** Ces points sont consignés là où ils se poseront, pour être rouverts en lisant un fichier :

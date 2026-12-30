@@ -48,3 +48,4 @@ rouvre en refaisant toute l'analyse.
 | [0027](0027-contact-et-etat-local-du-renderer.md) | Ce qui compte comme un contact, et où le renderer garde son état | Accepté |
 | [0028](0028-verification-tls-du-firmware.md) | Le firmware vérifie TLS avec les autorités de Mozilla, sans repli sur `ws://` | Accepté |
 | [0029](0029-un-refus-du-renderer-rappelle-le-bootstrap.md) | Un refus du renderer rappelle le bootstrap au lieu d'arrêter le device | Accepté |
+| [0031](0031-polices-bitmap-embarquees.md) | Polices bitmap embarquées dans le renderer, « � » pour un caractère absent | Accepté |

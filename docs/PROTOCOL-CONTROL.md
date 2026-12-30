@@ -110,7 +110,7 @@ Un second `renderer.hello` sur la même connexion est ignoré : un renderer dont
     "capabilities": {
       "panel_types": ["hub75"],
       "scene_schema_versions": [1],
-      "scene_nodes": [],
+      "scene_nodes": ["text"],
       "max_devices": 32,
       "max_pixels_per_device": 65536
     },
@@ -230,6 +230,10 @@ un bail illimité. Le champ est obligatoire : absent, il ne vaut pas `null`, et 
 `scene_id` vaut `null` pour un device sans scène assignée — écran noir, et une cadence de 1 dans `CONFIG`. Tout
 `scene_id` référencé par un device **doit** figurer dans `scenes` ; un message qui référence une scène absente est
 rejeté en entier plutôt qu'appliqué partiellement. Une scène qu'aucun device ne référence n'est pas envoyée.
+
+**Seule exception, `config`.** Si le renderer ne sait pas dessiner celle d'une scène — version d'enveloppe ou `type` de
+nœud inconnus, champ invalide —, il applique le registre, affiche cette scène en noir et le signale dans son journal.
+Rejeter le registre pour elle priverait de mise à jour les devices de tous les autres utilisateurs.
 
 Le renderer reçoit **l'empreinte** du token, jamais le token. C'est ce qui rend acceptable sa réplication chez un
 tiers ([DATA-MODEL.md](DATA-MODEL.md#credentials)).
@@ -368,5 +372,5 @@ afficherait un résultat faux au lieu de refuser proprement.
 Chaque refus est remonté à l'utilisateur dans le dashboard avec sa cause. **Un refus explicite vaut mieux qu'un
 affichage faux.**
 
-Le mécanisme est spécifié dès maintenant ; le vocabulaire de `scene_nodes` se remplira avec les primitives.
+Le vocabulaire de `scene_nodes` ne contient aujourd'hui que `text`, et se remplit avec les primitives.
 Voir [SELF-HOSTING.md](SELF-HOSTING.md).

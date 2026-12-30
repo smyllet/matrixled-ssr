@@ -59,7 +59,7 @@ capacités affichera un résultat faux au lieu de refuser une scène.
 "capabilities": {
   "panel_types": ["hub75"],
   "scene_schema_versions": [1],
-  "scene_nodes": [],
+  "scene_nodes": ["text"],
   "max_devices": 32,
   "max_pixels_per_device": 65536
 }
@@ -87,8 +87,8 @@ plus les adresses `ws://`, même si le certificat est refusé
 Adonis refuse d'assigner ce que ces capacités ne couvrent pas, et remonte la cause à l'utilisateur.
 **Un refus explicite vaut mieux qu'un affichage faux.**
 
-Le vocabulaire de `scene_nodes` est volontairement vide aujourd'hui : il se remplira au fil des primitives
-ajoutées. Le mécanisme, lui, est en place — c'est ce qui compte pour ne pas se retrouver coincé plus tard.
+Le vocabulaire de `scene_nodes` est celui du catalogue de primitives
+([DATA-MODEL.md](DATA-MODEL.md#configuration-de-scène)). Il ne contient aujourd'hui que `text`.
 
 ### Traiter les révocations
 

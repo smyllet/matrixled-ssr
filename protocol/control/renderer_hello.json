@@ -14,7 +14,9 @@
       "scene_schema_versions": [
         1
       ],
-      "scene_nodes": [],
+      "scene_nodes": [
+        "text"
+      ],
       "max_devices": 32,
       "max_pixels_per_device": 65536
     },

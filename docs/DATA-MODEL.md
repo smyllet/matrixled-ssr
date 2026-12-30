@@ -131,19 +131,45 @@ VineJS à l'écriture. Le précédent existe : la V1 validait déjà sa configur
 {
   "version": 1,
   "nodes": [
-    // catalogue de primitives volontairement ouvert
+    { "type": "text", "text": "Été à Nîmes", "x": 0, "y": 9, "color": "#ffb020", "size": "medium",
+      "scroll": { "direction": "left", "speed": 20 } }
   ]
 }
 ```
 
+Les nœuds sont dessinés **dans l'ordre**, le dernier par-dessus, sur un fond noir. Une scène sans nœud est noire. Un nœud
+de `type` inconnu, ou dont un champ est invalide, est refusé par une erreur de validation.
+
+#### Le nœud `text`
+
+Une ligne de texte, fixe ou défilante. Deux lignes sont deux nœuds.
+
+| Champ | Type | Description |
+|-------|------|-------------|
+| `type` | `"text"` | |
+| `text` | string | 1 à 500 caractères. Caractères de contrôle et sauts de ligne refusés. Enregistré en forme Unicode NFC, pour qu'un « é » écrit en deux points de code trouve son glyphe |
+| `x` / `y` | integer | Coin haut gauche du texte, en pixels de la scène depuis son coin haut gauche. De -65 536 à 65 536 |
+| `color` | string | `#rrggbb` |
+| `size` | enum, facultatif | `small` (caractères de 5×8), `medium` (6×13) ou `large` (10×20). Absent, il vaut `medium` |
+| `scroll` | objet, facultatif | Absent, le texte est fixe |
+| `scroll.direction` | enum | `left` ou `right`, le sens dans lequel le texte se déplace |
+| `scroll.speed` | integer | 1 à 200 pixels de la scène **par seconde**, quel que soit `targetFps` |
+
+- Seuls les pixels des lettres sont peints : ce qui est dessous reste visible entre elles.
+- Ce qui dépasse de la scène est coupé, sans erreur.
+- Un caractère absent de la police s'affiche « � » ([ADR-0031](adr/0031-polices-bitmap-embarquees.md)).
+- Un texte défilant part de `x`, sort entièrement de la scène, puis rentre par le bord opposé, sans fin. Un tour fait
+  `largeur de la scène + largeur du texte` pixels. Un `x` hors de ce trajet y est ramené modulo un tour. Pour que le
+  texte entre par la droite dès le départ, donner à `x` la largeur de la scène.
+- Le défilement repart de `x` quand la scène est modifiée, ou quand plus aucun device ne l'affichait.
+
 **Ce qui est spécifié aujourd'hui** : l'enveloppe est versionnée, validée à l'écriture, et son numéro de version
 est le point d'entrée de toute migration future.
 
-**Ce qui est volontairement laissé ouvert** : le catalogue de primitives. Il se remplira avec les
-fonctionnalités. Poser l'enveloppe maintenant suffit à ne fermer aucune porte ; figer les primitives avant de les
-avoir conçues n'apporterait rien.
+**Ce qui est volontairement laissé ouvert** : la suite du catalogue, qui se remplit avec les fonctionnalités. Il ne
+contient aujourd'hui que `text`. Figer les autres primitives avant de les avoir conçues n'apporterait rien.
 
-Chaque primitive ajoutée au catalogue devra apparaître dans le vocabulaire de capacités
+Chaque primitive ajoutée au catalogue doit apparaître dans le vocabulaire de capacités
 ([SELF-HOSTING.md](SELF-HOSTING.md)), sans quoi un renderer en retard de version afficherait un résultat faux au
 lieu de refuser la scène.
 
