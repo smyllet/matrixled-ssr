@@ -5,7 +5,7 @@ name: matrixled
 
 services:
   matrixled-webapp:
-    image: ghcr.io/smyllet/matrixled-ssr/webapp:${MATRIXLED_VERSION:-latest}
+    image: ghcr.io/smyllet/matrixled-ssr/webapp:${WEBAPP_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       matrixled-postgres:
@@ -33,7 +33,7 @@ services:
       traefik.http.services.matrixled-webapp.loadbalancer.server.port: '3333'
 
   matrixled-renderer:
-    image: ghcr.io/smyllet/matrixled-ssr/renderer:${MATRIXLED_VERSION:-latest}
+    image: ghcr.io/smyllet/matrixled-ssr/renderer:${RENDERER_VERSION:-latest}
     restart: unless-stopped
     # Its token is only known once the webapp has started.
     depends_on:

@@ -220,6 +220,12 @@ const steps = {
     passed('109-3: a device is sent to the domain of the renderer, in wss://, and receives its scene there')
   },
 
+  async 'renderer-version'(expected) {
+    const { data } = await api('GET', '/api/v1/renderers', { cookie: await signIn() })
+    assert.equal(data.find(({ isDefault }) => isDefault).version, expected)
+    passed(`123-8: the renderer reports the version of its image, ${expected}`)
+  },
+
   async 'device-offline'() {
     await streamDevice()
     passed('109-5: the recreated renderer serves its device from its state folder alone')
