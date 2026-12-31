@@ -130,9 +130,8 @@ installations sur le même serveur, les commandes échouent au lieu de choisir :
 
 2. **Se connecter** sur `https://matrixled.example.com`. La page *Renderers* montre celui de la plateforme, en ligne. Il n'y a
    pas de renderer à créer.
-3. **Créer une scène** de 64×32 avec du texte, par la console du navigateur ouverte sur le dashboard : le dashboard n'a pas
-   encore d'éditeur, et les scènes qu'il crée sont noires. Le code est dans
-   [renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
+3. **Créer une scène** de 64×32, puis lui donner un texte avec « Modifier les textes » dans la liste des scènes : sans texte,
+   elle est noire. Un exemple est dans [renderer/README.md](../renderer/README.md#ce-que-la-scène-doit-montrer).
 4. **Créer un device** de 64×32, de type *Matériel*, avec cette scène. Copier son token, affiché une seule fois.
 5. **Flasher la carte** en suivant [firmware/README.md](../firmware/README.md#configurer), sans la partie qui lance un renderer
    sur le PC. Dans `settings.h`, outre le WiFi :
