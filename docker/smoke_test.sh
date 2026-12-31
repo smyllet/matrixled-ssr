@@ -117,8 +117,11 @@ if [ ${#to_build[@]} -gt 0 ]; then
   echo "Building: ${to_build[*]}"
   builds=()
   for component in "${to_build[@]}"; do
+    # As the CI does. The value is constant, to keep the layers cached.
+    options=(--label org.opencontainers.image.version=smoke)
+    if [ "$component" = renderer ]; then options+=(--build-arg VERSION=smoke); fi
     docker buildx build --quiet --load --tag "ghcr.io/smyllet/matrixled-ssr/$component:smoke-$$" \
-      "../$component" >/dev/null &
+      "${options[@]}" "../$component" >/dev/null &
     builds+=($!)
   done
   for build in "${builds[@]}"; do wait "$build"; done
@@ -173,7 +176,7 @@ wait_for /health/live
 client origin
 wait_for_renderer
 client device
-# The CI labels an image with its version. A local build has no label.
+# The CI and this script label an image with its version. Any other local build has no label.
 renderer_version="$(docker image inspect \
   --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$renderer_image")"
 client renderer-version "${renderer_version:-dev}"
