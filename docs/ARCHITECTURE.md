@@ -62,7 +62,7 @@ La séparation **plan de contrôle / plan de données** est la clé de lecture d
 contrôle est peu fréquent, typé lâchement, tolérant à la latence. Le plan de données est à cadence fixe, binaire,
 et sensible à la milliseconde. Ils n'ont ni le même transport, ni le même format, ni les mêmes garanties.
 
-## Les quatre protocoles
+## Les cinq protocoles
 
 | # | Chemin | Transport | Format | Cadence | Spécification |
 |---|--------|-----------|--------|---------|---------------|
@@ -70,13 +70,17 @@ et sensible à la milliseconde. Ils n'ont ni le même transport, ni le même for
 | 2 | Renderer ↔ Adonis | WSS sortant | JSON versionné | Événementiel | [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md) |
 | 3 | Device → Adonis | HTTP | JSON | Au démarrage, puis si le renderer refuse le device ou reste introuvable | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap) |
 | 4 | Adonis → Navigateur | SSE | JSON versionné | Événementiel | [PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md) |
+| 5 | Navigateur ↔ Device | Série USB | JSON versionné, une ligne par message | À la configuration de la carte | [PROTOCOL-USB.md](PROTOCOL-USB.md) |
 
 Le JSON du protocole 2 n'est pas une entorse au principe « binaire uniquement » : ce principe ne s'applique qu'au
 protocole 1, où le coût de parsing est payé trente fois par seconde sur un microcontrôleur.
 
-Le protocole 4 est le seul qui **remonte** vers le navigateur. Il ne porte que des notifications de changement,
+Le protocole 4 est le seul par lequel la plateforme **remonte** vers le navigateur. Il ne porte que des notifications de changement,
 réduites à un identifiant : le dashboard relit ensuite la ressource par l'API REST
 ([ADR-0022](adr/0022-notifications-dashboard-par-sse.md)).
+
+Le protocole 5 ne passe pas par le réseau : la carte est branchée à l'ordinateur qui affiche le dashboard
+([ADR-0034](adr/0034-configuration-de-la-carte-par-usb.md)).
 
 ## Ports
 
@@ -105,7 +109,7 @@ Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre s
 ## Démarrage d'un device
 
 ```
-1. Le device s'allume. Il connaît l'adresse de la plateforme et son token (gravés au flash).
+1. Le device s'allume. Il connaît l'adresse de la plateforme et son token (enregistrés par USB).
 2. GET /api/v1/device/bootstrap        (authentifié par le token device)
        ──▶ { data: { renderer_urls, panel: { width, height, chain }, scene_version } }
 3. Il met la réponse en cache local, si elle porte une adresse utilisable et sa taille de dalle.

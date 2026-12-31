@@ -1,6 +1,7 @@
 # ADR-0009 — Bootstrap device par redirection depuis la plateforme
 
-**Statut** : Accepté — 2026-08-30
+**Statut** : Accepté — 2026-08-30. L'origine de l'adresse et du token, flashés avec le firmware, est remplacée par
+[ADR-0034](0034-configuration-de-la-carte-par-usb.md) ; le reste s'applique.
 
 ## Contexte
 

@@ -52,3 +52,5 @@ rouvre en refaisant toute l'analyse.
 | [0031](0031-polices-bitmap-embarquees.md) | Polices bitmap embarquées dans le renderer, « � » pour un caractère absent | Accepté |
 | [0032](0032-deux-domaines-derriere-un-traefik-existant.md) | En production, deux domaines derrière un Traefik existant | Accepté |
 | [0033](0033-images-publiees-par-la-ci.md) | Images de production construites et essayées par la CI, puis publiées sur GHCR | Accepté |
+| [0034](0034-configuration-de-la-carte-par-usb.md) | La carte se configure par USB, depuis le dashboard | Accepté |
+| [0035](0035-dalle-noire-sur-un-ordinateur.md) | La dalle reste noire quand la carte est branchée à un ordinateur | Accepté |

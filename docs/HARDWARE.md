@@ -127,6 +127,31 @@ ces bornes, et recommande de ne pas s'en servir du tout quand la dalle a son ali
 - Utiliser des conducteurs de section suffisante — AWG 18 ou plus gros au-delà de 5 A.
 - Alimenter la dalle et la carte depuis la même masse.
 
+### Brancher un ordinateur
+
+La configuration ([PROTOCOL-USB.md](PROTOCOL-USB.md)) et le flash se font par le port USB-C de la carte. **Quand la carte
+alimente aussi la dalle, couper d'abord le fil 5 V de la dalle**, par un interrupteur si elle est dans un boîtier : le port d'un
+ordinateur ne peut pas la fournir.
+
+La carte ne peut pas couper ce fil elle-même. Lu dans le schéma d'Adafruit :
+
+- le 5 V de l'USB va directement à la borne de la dalle, sans fusible ni interrupteur commandé ;
+- les broches CC de l'USB-C, par lesquelles un chargeur annonce son courant, vont seulement à des résistances de 5,1 kΩ. Le
+  firmware ne peut donc pas connaître la puissance du chargeur.
+
+En cas d'oubli, le firmware garde la dalle **noire** dès qu'il détecte un ordinateur, jusqu'au redémarrage
+([ADR-0035](adr/0035-dalle-noire-sur-un-ordinateur.md), pas encore implémenté :
+[#111](https://github.com/smyllet/matrixled-ssr/issues/111)) :
+
+| Au bout du câble | Dalle |
+|------------------|-------|
+| Ordinateur allumé | Noire |
+| Chargeur | Allumée |
+| Ordinateur éteint dont le port reste alimenté, ou câble sans fils de données | Allumée : la carte croit voir un chargeur |
+
+La détection prend une à deux secondes au démarrage, valeur **à vérifier** sur la carte. Elle n'agit ni pendant un flash, ni en
+mode bootloader. La consommation d'une dalle noire n'a pas été mesurée.
+
 ## Réseau
 
 | Caractéristique | Valeur |
@@ -247,4 +272,5 @@ HUB75 — deux technologies dont la documentation promettait à tort le support 
 - [Adafruit MatrixPortal S3 — Pinouts](https://learn.adafruit.com/adafruit-matrixportal-s3/pinouts)
 - [Adafruit MatrixPortal S3 — USB Power](https://learn.adafruit.com/adafruit-matrixportal-s3/usb-power)
 - [RGB LED Matrix Basics — Power](https://learn.adafruit.com/32x16-32x32-rgb-led-matrix/powering)
+- [Adafruit MatrixPortal S3 — schéma](https://github.com/adafruit/Adafruit-MatrixPortal-S3-PCB)
 - Firmware V1 du projet : `git show c502659^:firmware/src/main.cpp`

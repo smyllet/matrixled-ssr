@@ -31,6 +31,7 @@
 | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md) | Protocole binaire renderer ↔ device | Firmware, renderer, simulateur |
 | [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md) | Protocole de contrôle renderer ↔ Adonis | Backend, renderer |
 | [PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md) | Notifications SSE Adonis → navigateur | Backend, frontend |
+| [PROTOCOL-USB.md](PROTOCOL-USB.md) | Configuration d'une carte par USB, depuis le dashboard | Firmware, frontend |
 | [SELF-HOSTING.md](SELF-HOSTING.md) | Contrat d'un renderer tiers | Renderer |
 | [SIMULATOR.md](SIMULATOR.md) | Simulateur, implémentation de référence | Frontend |
 
