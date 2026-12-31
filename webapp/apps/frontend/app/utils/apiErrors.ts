@@ -20,6 +20,28 @@ export function errorCode(error: unknown): string | null {
   return firstErrorText(error, 'code')
 }
 
+/**
+ * Every field a 422 refuses, for a form that shows each message under its field.
+ * Empty for any other failure.
+ */
+export function validationErrors(error: unknown): { field: string; message: string }[] {
+  const { status, response } = (error ?? {}) as { status?: unknown; response?: unknown }
+  const errors = (response as { errors?: unknown })?.errors
+
+  if (status !== 422 || !Array.isArray(errors)) return []
+
+  return errors.filter(
+    (entry) => typeof entry?.field === 'string' && typeof entry?.message === 'string'
+  )
+}
+
+/** Whether the resource is gone: 404, or 403 for the one of someone else. */
+export function isMissing(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status
+
+  return status === 403 || status === 404
+}
+
 function firstErrorText(error: unknown, key: 'message' | 'code'): string | null {
   const response = (error as { response?: unknown })?.response
   const errors = (response as { errors?: unknown })?.errors

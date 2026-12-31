@@ -101,9 +101,68 @@
       },
       "actions": {
         "create": "Nouvelle scène",
+        "texts": "Modifier les textes",
         "edit": "Modifier",
         "delete": "Supprimer"
       }
+    },
+    "sceneEditor": {
+      "title": "Textes de {name}",
+      "geometry": "{width} × {height} px",
+      "description": "Les textes sont dessinés dans l'ordre de la liste : le dernier est par-dessus. Ouvrez le simulateur pour voir le résultat.",
+      "loadFailure": {
+        "title": "La scène n'a pas pu être chargée",
+        "description": "Vérifiez votre connexion, puis réessayez.",
+        "retry": "Réessayer"
+      },
+      "missing": {
+        "title": "Scène introuvable",
+        "description": "Elle a peut-être été supprimée.",
+        "action": "Aller aux scènes"
+      },
+      "empty": {
+        "title": "Aucun texte",
+        "description": "Cette scène est noire. Ajoutez-lui un texte."
+      },
+      "text": {
+        "title": "Texte {position}",
+        "moveUp": "Monter le texte {position}",
+        "moveDown": "Descendre le texte {position}",
+        "remove": "Supprimer le texte {position}"
+      },
+      "fields": {
+        "text": "Contenu",
+        "x": "Position horizontale (px)",
+        "y": "Position verticale (px)",
+        "color": "Couleur",
+        "colorPicker": "Choisir une couleur",
+        "size": "Taille",
+        "scroll": "Mouvement",
+        "speed": "Vitesse (px/s)"
+      },
+      "size": {
+        "small": "Petite (5 × 8)",
+        "medium": "Moyenne (6 × 13)",
+        "large": "Grande (10 × 20)"
+      },
+      "scroll": {
+        "fixed": "Fixe",
+        "left": "Défile vers la gauche",
+        "right": "Défile vers la droite"
+      },
+      "validation": {
+        "textCharacters": "Le texte doit tenir sur une ligne, sans caractère de contrôle",
+        "color": "Saisissez une couleur comme #ffb020"
+      },
+      "failure": {
+        "title": "Les textes n'ont pas été enregistrés",
+        "fieldsDescription": "Corrigez les champs signalés en rouge, puis enregistrez à nouveau.",
+        "missingDescription": "Scène introuvable : elle a peut-être été supprimée. Votre saisie est toujours là, mais elle ne peut plus être enregistrée.",
+        "unknownDescription": "Une erreur inconnue s'est produite lors de l'enregistrement des textes. Votre saisie est toujours là : réessayez plus tard."
+      },
+      "add": "Ajouter un texte",
+      "submit": "Enregistrer",
+      "saved": "Textes enregistrés"
     },
     "simulator": {
       "title": "Simulateur",
@@ -222,6 +281,7 @@
     "devices": "Devices",
     "renderers": "Renderers",
     "scenes": "Scènes",
+    "sceneTexts": "Textes",
     "simulator": "Simulateur"
   },
   "app": {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Trash } from '@lucide/vue'
+import { Pencil, Trash, Type } from '@lucide/vue'
 
 definePageMeta({
   breadcrumb: [{ label: 'nav.platform' }, { label: 'nav.scenes', to: '/scenes' }],
@@ -54,6 +54,17 @@ const { data: scenes, pending } = useAsyncData('scenes', async () => {
           <UiTableCell>{{ scene.version }}</UiTableCell>
           <UiTableCell class="text-right">
             <div class="flex justify-end gap-2">
+              <UiButton
+                as-child
+                variant="outline"
+                size="icon"
+                :aria-label="t('pages.scenes.actions.texts')"
+              >
+                <NuxtLink :to="`/scenes/${scene.id}`">
+                  <Type />
+                </NuxtLink>
+              </UiButton>
+
               <SheetSceneEdit :scene="scene">
                 <UiButton
                   variant="outline"
