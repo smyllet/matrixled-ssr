@@ -1,11 +1,11 @@
-# ADR-0032 — En production, un seul domaine derrière le Traefik du serveur
+# ADR-0032 — En production, deux domaines derrière un Traefik existant
 
-**Statut** : Accepté — 2026-12-30
+**Statut** : Accepté — 2026-12-31
 
 ## Contexte
 
-La première production tient sur un serveur qui héberge déjà d'autres applications derrière un Traefik, qui tient les
-ports 80 et 443 et les certificats. Le dashboard emploie un cookie de session, des notifications SSE et des chemins relatifs
+La production tient sur un serveur, qui peut héberger d'autres applications : les ports 80 et 443 et les certificats
+appartiennent alors à un proxy commun. Le dashboard emploie un cookie de session, des notifications SSE et des chemins relatifs
 à son origine. Les devices exigent un certificat reconnu ([ADR-0028](0028-verification-tls-du-firmware.md)), et la
 plateforme n'a qu'une instance d'Adonis ([ADR-0024](0024-canal-de-controle-sur-le-serveur-http.md)).
 
@@ -14,7 +14,8 @@ plateforme n'a qu'une instance d'Adonis ([ADR-0024](0024-canal-de-controle-sur-l
 **Le fichier Compose de production ne contient pas de proxy.** Il se branche par des labels sur un Traefik existant, et ne
 publie aucun port.
 
-**La plateforme n'a qu'un nom de domaine.** Le chemin `/device-stream` va au renderer, tout le reste à Adonis.
+**La webapp et le renderer ont chacun leur nom de domaine.** Celui de la webapp sert le dashboard, l'API et le canal de
+contrôle. Celui du renderer ne sert que les devices et le simulateur.
 
 **Adonis sert le dashboard**, généré en fichiers statiques et placé dans son image.
 
@@ -26,8 +27,9 @@ serveur ne démarre pas.
 **Fournir Caddy ou Traefik dans le Compose.** L'installation serait complète sur un serveur vide. Mais deux proxys ne
 peuvent pas tenir les ports 80 et 443 de la même machine.
 
-**Un sous-domaine pour les devices.** Le proxy choisirait par le nom seul. Mais il faudrait un second DNS et un second
-certificat, sans rien isoler de plus : le renderer ignore le chemin, et rien d'autre n'emploie celui-ci.
+**Un seul domaine, avec un chemin pour le renderer.** Il n'y aurait qu'une entrée DNS et une variable. Mais le navigateur
+enverrait le cookie de session au renderer, qui n'en a pas l'usage, et déplacer le renderer sur une autre machine demanderait de
+relayer son flux ou de changer son adresse.
 
 **Un conteneur nginx pour le dashboard.** Adonis n'aurait pas à servir de fichiers. Mais ce serait une image et des règles
 de routage de plus, et l'interface et l'API pourraient être de versions différentes.

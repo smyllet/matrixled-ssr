@@ -14,6 +14,7 @@ export SMOKE_PORT="${SMOKE_PORT:-18443}"
 export MATRIXLED_VERSION="${1:-smoke-$$}"
 
 export MATRIXLED_DOMAIN=localhost
+export RENDERER_DOMAIN=renderer.localhost
 export TRAEFIK_NETWORK="$COMPOSE_PROJECT_NAME-traefik"
 export SIGNUP_ENABLED=true
 APP_KEY="$(openssl rand -hex 32)"
@@ -66,7 +67,8 @@ wait_for() {
 # The renderer answers 503 until it has a registry, then 426 to a plain request.
 wait_for_renderer() {
   for _ in $(seq 100); do
-    code="$(curl -ks --max-time 2 -o /dev/null -w '%{http_code}' "https://localhost:$SMOKE_PORT/device-stream" || true)"
+    code="$(curl -ks --max-time 2 -o /dev/null -w '%{http_code}' \
+      --resolve "$RENDERER_DOMAIN:$SMOKE_PORT:127.0.0.1" "https://$RENDERER_DOMAIN:$SMOKE_PORT/" || true)"
     if [ "$code" = 426 ]; then return; fi
     sleep 0.2
   done

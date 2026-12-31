@@ -88,13 +88,13 @@ réduites à un identifiant : le dashboard relit ensuite la ressource par l'API 
 | PostgreSQL (développement) | 5433 | Adonis uniquement |
 
 Ce sont les ports de développement. En production (`docker/compose.production.yml`), **aucun n'est publié** : un reverse
-proxy donne à tous un seul nom de domaine, en HTTPS
-([ADR-0032](adr/0032-un-seul-domaine-derriere-un-traefik-existant.md)). [DEPLOYMENT.md](DEPLOYMENT.md) décrit l'installation.
+proxy leur donne deux noms de domaine, en HTTPS
+([ADR-0032](adr/0032-deux-domaines-derriere-un-traefik-existant.md)). [DEPLOYMENT.md](DEPLOYMENT.md) décrit l'installation.
 
 | Adresse publique | Servie par |
 |------------------|------------|
-| `wss://<domaine>/device-stream` | le renderer par défaut, qui ignore le chemin |
-| `https://<domaine>/` et le reste, dont `/api`, `/__transmit` et le canal de contrôle | AdonisJS, port 3333 |
+| `wss://<domaine du renderer>/` | le renderer par défaut |
+| `https://<domaine de la webapp>/`, dont `/api`, `/__transmit` et le canal de contrôle | AdonisJS, port 3333 |
 
 AdonisJS y sert aussi le dashboard, généré en fichiers statiques : il n'y a pas de serveur Nuxt en production. Un chemin
 inconnu y reçoit la page du dashboard, qui affiche la route demandée, sauf sous `/api`, `/__transmit` et `/health`, où il

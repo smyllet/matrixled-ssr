@@ -4,8 +4,8 @@
 
 ## Contexte
 
-La production ([ADR-0032](0032-un-seul-domaine-derriere-un-traefik-existant.md)) demande une image de la webapp et une du
-renderer. Le serveur les lance depuis une stack Portainer, sans clone du dépôt, et peut être en amd64 ou en arm64.
+La production ([ADR-0032](0032-deux-domaines-derriere-un-traefik-existant.md)) demande une image de la webapp et une du
+renderer. Le serveur les lance sans clone du dépôt, et peut être en amd64 ou en arm64.
 
 ## Décision
 

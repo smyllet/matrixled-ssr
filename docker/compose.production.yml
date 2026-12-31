@@ -1,6 +1,6 @@
-# MatrixLED on one server, behind a Traefik that already runs there. It can be
-# pasted as is in a Portainer stack: every value comes from a variable, and no
-# file of the repository is mounted.
+# MatrixLED on one server, behind a Traefik that is not part of this file. It
+# works on its own, without a clone of the repository: every value comes from a
+# variable, and no file is mounted.
 name: matrixled
 
 services:
@@ -42,15 +42,14 @@ services:
     environment:
       RENDERER_PLATFORM_URL: http://matrixled-webapp:3333
       RENDERER_TOKEN: ${PLATFORM_RENDERER_TOKEN}
-      RENDERER_ENDPOINTS: wss://${MATRIXLED_DOMAIN}/device-stream
+      RENDERER_ENDPOINTS: wss://${RENDERER_DOMAIN:?domain name of the renderer}/
     volumes:
       - renderer-state:/var/lib/matrixled-renderer
     networks: [default, traefik]
     labels:
       traefik.enable: 'true'
       traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
-      # Wins over the rule of the webapp: Traefik tries the longest one first.
-      traefik.http.routers.matrixled-renderer.rule: Host(`${MATRIXLED_DOMAIN}`) && Path(`/device-stream`)
+      traefik.http.routers.matrixled-renderer.rule: Host(`${RENDERER_DOMAIN}`)
       traefik.http.routers.matrixled-renderer.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
       traefik.http.routers.matrixled-renderer.tls: 'true'
       traefik.http.routers.matrixled-renderer.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}

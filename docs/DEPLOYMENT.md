@@ -1,14 +1,15 @@
 # Déployer la plateforme
 
-> Décisions : [ADR-0032](adr/0032-un-seul-domaine-derriere-un-traefik-existant.md) (topologie),
+> Décisions : [ADR-0032](adr/0032-deux-domaines-derriere-un-traefik-existant.md) (topologie),
 > [ADR-0033](adr/0033-images-publiees-par-la-ci.md) (images). Adresses et ports : [ARCHITECTURE.md](ARCHITECTURE.md#ports).
 
-Installe le dashboard, l'API, le renderer par défaut et PostgreSQL sur un serveur, derrière le Traefik qui y tourne déjà.
+Installe le dashboard, l'API, le renderer par défaut et PostgreSQL sur un serveur, derrière un Traefik.
 
 ## Prérequis
 
-- **Docker 25** ou plus récent, avec Compose 2, en amd64 ou arm64. Portainer est facultatif.
-- **Un nom de domaine** qui pointe vers le serveur, par exemple `matrixled.example.com`.
+- **Docker 25** ou plus récent, avec Compose 2, en amd64 ou arm64.
+- **Deux noms de domaine** qui pointent vers le serveur, par exemple `matrixled.example.com` pour la webapp et
+  `matrixled-renderer.example.com` pour le renderer.
 - **Un Traefik en service**, avec son fournisseur Docker. Trois de ses noms sont à relever :
 
 | À trouver | Valeur par défaut | Variable |
@@ -51,14 +52,14 @@ sa première publication. Au choix :
 - les rendre publiques, une fois pour toutes, dans *Package settings* → *Change visibility* de
   [`webapp`](https://github.com/users/smyllet/packages/container/package/matrixled-ssr%2Fwebapp) et de
   [`renderer`](https://github.com/users/smyllet/packages/container/package/matrixled-ssr%2Frenderer) ;
-- ou connecter Docker à GHCR avec un token GitHub limité à `read:packages` : `docker login ghcr.io`, ou un registre
-  personnalisé `ghcr.io` dans Portainer.
+- ou connecter Docker à GHCR avec un token GitHub limité à `read:packages` : `docker login ghcr.io`.
 
 ## Variables
 
 | Variable | Obligatoire | Contenu |
 |----------|-------------|---------|
-| `MATRIXLED_DOMAIN` | oui | Le nom de domaine seul, sans `https://` |
+| `MATRIXLED_DOMAIN` | oui | Le nom de domaine de la webapp seul, sans `https://` |
+| `RENDERER_DOMAIN` | oui | Celui du renderer, où se connectent les devices |
 | `APP_KEY` | oui | Clé qui chiffre les cookies |
 | `DB_PASSWORD` | oui | Mot de passe de PostgreSQL |
 | `PLATFORM_RENDERER_TOKEN` | oui | Token du renderer par défaut ([ADR-0013](adr/0013-provisionnement-du-renderer-plateforme.md)) |
@@ -84,15 +85,6 @@ Les changer ensuite, puis redéployer :
 
 ## Installer
 
-### Avec Portainer
-
-1. *Stacks* → *Add stack*, nommée `matrixled`, puis *Web editor*.
-2. Coller le contenu de [`compose.production.yml`](../docker/compose.production.yml), sans rien y changer.
-3. Dans *Environment variables*, ajouter les variables ci-dessus.
-4. *Deploy the stack*.
-
-### En ligne de commande
-
 Dans un dossier réservé à la plateforme :
 
 ```bash
@@ -101,13 +93,16 @@ curl -fLo compose.yml https://raw.githubusercontent.com/smyllet/matrixled-ssr/ma
 docker compose up -d --wait
 ```
 
+[`compose.production.yml`](../docker/compose.production.yml) se suffit à lui-même : une interface qui gère des stacks Compose peut
+aussi le déployer tel quel, avec les mêmes variables.
+
 Pour une version publiée, prendre le fichier de son tag : `v1.2.3` au lieu de `main` dans l'adresse.
 
 ### Vérifier
 
 ```bash
 curl https://matrixled.example.com/health/live
-curl -s -o /dev/null -w '%{http_code}\n' https://matrixled.example.com/device-stream
+curl -s -o /dev/null -w '%{http_code}\n' https://matrixled-renderer.example.com/
 ```
 
 La première répond `{"status":"ok"}`, la seconde `426` : le renderer est joignable et attend un WebSocket. Une erreur de
@@ -147,7 +142,7 @@ installations sur le même serveur, les commandes échouent au lieu de choisir :
    #define DEVICE_TOKEN "mxd_…"
    ```
 
-Le journal série doit montrer `Connecting to wss://matrixled.example.com/device-stream`, puis `CONFIG received`, et la dalle
+Le journal série doit montrer `Connecting to wss://matrixled-renderer.example.com/`, puis `CONFIG received`, et la dalle
 sa scène. Sans matériel, un device de type *Simulateur* s'ouvre dans la page *Simulateur*.
 
 ## Mettre à jour
@@ -155,9 +150,7 @@ sa scène. Sans matériel, un device de type *Simulateur* s'ouvre dans la page *
 1. [Sauvegarder](#sauvegarder).
 2. Lire les notes de la [release](https://github.com/smyllet/matrixled-ssr/releases), et reprendre `compose.production.yml` s'il
    a changé. Il fixe aussi la version de PostgreSQL.
-3. Changer `MATRIXLED_VERSION`, puis redéployer :
-   - Portainer : l'onglet *Editor* de la stack, *Update the stack*, avec *Re-pull image and redeploy* ;
-   - ligne de commande : `docker compose pull && docker compose up -d --wait`.
+3. Changer `MATRIXLED_VERSION`, puis redéployer : `docker compose pull && docker compose up -d --wait`.
 
 Un tag mobile (`latest`, `main`, `1.2`) ne se met à jour que si l'image est téléchargée à nouveau. La webapp applique les
 migrations avant de répondre. Si l'une échoue, elle redémarre en boucle, et la raison est dans son
@@ -227,8 +220,8 @@ Donner ensuite la même valeur à `DB_PASSWORD` et redéployer.
 
 ## Arrêter
 
-*Stop this stack* dans Portainer, ou `docker compose down`. Les données restent dans deux volumes, `<stack>_postgres-data` et
-`<stack>_renderer-state`. **`docker compose down --volumes` les efface**, comme la suppression des volumes dans Portainer.
+`docker compose down`. Les données restent dans deux volumes, `<projet>_postgres-data` et
+`<projet>_renderer-state`. **`docker compose down --volumes` les efface**.
 
 ## Journaux et pannes
 
@@ -246,6 +239,6 @@ docker logs --tail 100 "$(matrixled renderer)"
 | Certificat `TRAEFIK DEFAULT CERT` | `TRAEFIK_CERT_RESOLVER` erroné, ou domaine qui ne pointe pas encore vers le serveur : voir le journal de Traefik |
 | `password authentication failed` dans le journal de la webapp | `DB_PASSWORD` a changé après la création de la base |
 | La webapp redémarre en boucle, avec `PLATFORM_RENDERER_TOKEN is not a renderer token` | Token mal formé : reprendre la commande qui le [génère](#variables) |
-| `/device-stream` répond `503` | Le renderer n'a encore rien reçu de la plateforme : voir son journal |
+| Le domaine du renderer répond `503` | Le renderer n'a encore rien reçu de la plateforme : voir son journal |
 | La dalle n'affiche rien | La couleur de son [pixel de statut](../firmware/README.md#pixel-de-statut) dit à quelle étape elle s'arrête |
-| Le dashboard s'ouvre de l'extérieur, mais pas depuis le réseau du serveur, ni la dalle | La box ne renvoie pas vers elle-même : y déclarer le domaine avec l'adresse locale du serveur |
+| Le dashboard s'ouvre de l'extérieur, mais pas depuis le réseau du serveur, ni la dalle | La box ne renvoie pas vers elle-même : y déclarer les deux domaines avec l'adresse locale du serveur |

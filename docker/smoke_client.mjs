@@ -3,6 +3,7 @@
 // checked, and what the next ones need is kept in $SMOKE_STATE.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
+import dns from 'node:dns'
 import { once } from 'node:events'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -10,8 +11,15 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const { SMOKE_ORIGIN: origin, SMOKE_STATE: statePath } = process.env
 const socketOrigin = origin.replace('https', 'wss')
 
+// The names under localhost resolve to ::1, to 127.0.0.1 or to nothing, depending
+// on the system. The proxy of the test only listens on 127.0.0.1.
+dns.lookup = (_hostname, options, callback) =>
+  options.all
+    ? callback(null, [{ address: '127.0.0.1', family: 4 }])
+    : callback(null, '127.0.0.1', 4)
+
 const account = { email: 'smoke@example.test', password: 'smoke-secret-123' }
-const DEVICE_ENDPOINT = 'wss://localhost/device-stream'
+const DEVICE_ENDPOINT = 'wss://renderer.localhost/'
 const CONFIG = 0x02
 const FULL_FRAME = 0x03
 
@@ -51,8 +59,8 @@ async function signIn() {
 }
 
 /** Opens a WebSocket and queues its messages. */
-async function openSocket(path, headers = {}) {
-  const socket = new WebSocket(`${socketOrigin}${path}`, { headers })
+async function openSocket(url, headers = {}) {
+  const socket = new WebSocket(url, { headers })
   socket.binaryType = 'arraybuffer'
   const messages = []
   socket.addEventListener('message', ({ data }) => messages.push(data))
@@ -60,10 +68,10 @@ async function openSocket(path, headers = {}) {
 
   await within(
     10_000,
-    `opening ${path}`,
+    `opening ${url}`,
     Promise.race([
       once(socket, 'open'),
-      closed.then((code) => assert.fail(`${path} was refused (${code})`)),
+      closed.then((code) => assert.fail(`${url} was refused (${code})`)),
     ])
   )
 
@@ -71,7 +79,7 @@ async function openSocket(path, headers = {}) {
     while (messages.length === 0) await sleep(20)
     return messages.shift()
   }
-  return { socket, closed, next: () => within(10_000, `message on ${path}`, next()) }
+  return { socket, closed, next: () => within(10_000, `message on ${url}`, next()) }
 }
 
 /** Opens the event stream of the dashboard, and resolves once it is flowing. */
@@ -93,7 +101,9 @@ async function openStream(cookie, uid) {
 /** A renderer that has said hello and received its registry. */
 async function connectRenderer(token) {
   const hello = new URL('../protocol/control/renderer_hello.json', import.meta.url)
-  const renderer = await openSocket('/api/v1/renderer/control', { authorization: `Bearer ${token}` })
+  const renderer = await openSocket(`${socketOrigin}/api/v1/renderer/control`, {
+    authorization: `Bearer ${token}`,
+  })
   renderer.socket.send(readFileSync(hello, 'utf8'))
   assert.equal(JSON.parse(await renderer.next()).type, 'sync.full')
   return renderer
@@ -112,7 +122,10 @@ async function streamDevice() {
   header.writeUInt16LE(32, 6)
   header.writeUInt8(token.length, 10)
 
-  const { socket, next } = await openSocket(new URL(DEVICE_ENDPOINT).pathname)
+  // The simulator connects from the dashboard, which is on the other domain.
+  const url = new URL(DEVICE_ENDPOINT)
+  url.port = new URL(origin).port
+  const { socket, next } = await openSocket(url, { origin })
   socket.send(Buffer.concat([header, token]))
   assert.equal(new Uint8Array(await next())[0], CONFIG, 'CONFIG expected')
   const frame = Buffer.from(await next())
@@ -204,7 +217,7 @@ const steps = {
     })
     assert.deepEqual(data.renderer_urls, [DEVICE_ENDPOINT])
     await streamDevice()
-    passed('109-3: a device is sent to wss:// and receives its scene there')
+    passed('109-3: a device is sent to the domain of the renderer, in wss://, and receives its scene there')
   },
 
   async 'device-offline'() {
