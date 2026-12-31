@@ -13,11 +13,12 @@ firmware.
 ## Décision
 
 **Le dashboard configure la carte par son port USB, avec l'API Web Serial du navigateur.** L'utilisateur branche la carte,
-choisit son réseau, et le dashboard écrit les trois réglages.
+choisit son réseau, et le dashboard écrit les réglages.
 
 - **La flash est la seule source des réglages.** Le firmware compilé n'en contient aucun.
 - **La carte écoute l'USB en permanence.** Il n'y a ni mode à ouvrir, ni bouton, ni délai.
 - **Le token n'est régénéré que si la carte n'a pas déjà celui du device.** Changer de WiFi laisse le token en place.
+  L'utilisateur confirme la régénération, comme le veut [ADR-0021](0021-credential-du-simulateur-par-rotation.md).
 - **Les réglages sont essayés par la carte avant d'être enregistrés.** L'utilisateur peut enregistrer malgré un échec.
 
 Les messages et le parcours sont dans [PROTOCOL-USB.md](../PROTOCOL-USB.md).

@@ -51,12 +51,12 @@
 
 | Composant | Rôle | Ne fait pas |
 |-----------|------|-------------|
-| **Nuxt** | Dashboard : appairage, édition de scènes, supervision. Sert aussi la page du simulateur | En tant que dashboard, ne parle jamais à un renderer |
+| **Nuxt** | Dashboard : appairage, configuration des cartes par USB, édition de scènes, supervision. Sert aussi la page du simulateur | En tant que dashboard, ne parle jamais à un renderer |
 | **Simulateur** | Page du dashboard qui tient le rôle du matériel, sur un device déclaré `kind = simulator`, et parle le protocole device ([SIMULATOR.md](SIMULATOR.md)) | Ne partage aucun code avec le renderer, et n'emprunte l'identité d'aucune dalle |
 | **AdonisJS** | Plan de contrôle : authentification, registre, persistance, assignation | N'est jamais dans le chemin de rendu |
 | **PostgreSQL** | Source de vérité unique | N'est lu que par Adonis |
 | **Renderer** | Plan de données : calcule les frames, tient les connexions device | N'accède jamais à la base |
-| **Device** | Reçoit, décode, écrit sur la dalle | Aucune logique d'affichage |
+| **Device** | Reçoit, décode, écrit sur la dalle. Une carte garde aussi ses réglages en flash | Aucune logique d'affichage |
 
 La séparation **plan de contrôle / plan de données** est la clé de lecture de toute l'architecture. Le plan de
 contrôle est peu fréquent, typé lâchement, tolérant à la latence. Le plan de données est à cadence fixe, binaire,
@@ -70,7 +70,7 @@ et sensible à la milliseconde. Ils n'ont ni le même transport, ni le même for
 | 2 | Renderer ↔ Adonis | WSS sortant | JSON versionné | Événementiel | [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md) |
 | 3 | Device → Adonis | HTTP | JSON | Au démarrage, puis si le renderer refuse le device ou reste introuvable | [PROTOCOL-DEVICE.md](PROTOCOL-DEVICE.md#bootstrap) |
 | 4 | Adonis → Navigateur | SSE | JSON versionné | Événementiel | [PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md) |
-| 5 | Navigateur ↔ Device | Série USB | JSON versionné, une ligne par message | À la configuration de la carte | [PROTOCOL-USB.md](PROTOCOL-USB.md) |
+| 5 | Navigateur ↔ Carte | Série USB | JSON versionné, une ligne par message | À la configuration de la carte | [PROTOCOL-USB.md](PROTOCOL-USB.md) |
 
 Le JSON du protocole 2 n'est pas une entorse au principe « binaire uniquement » : ce principe ne s'applique qu'au
 protocole 1, où le coût de parsing est payé trente fois par seconde sur un microcontrôleur.

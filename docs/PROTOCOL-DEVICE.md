@@ -28,8 +28,8 @@ sans autre référence — par un firmware ESP32 comme par une page web ([SIMULA
 
 ## Bootstrap
 
-L'adresse de la plateforme et le token viennent des réglages enregistrés sur la carte
-([PROTOCOL-USB.md](PROTOCOL-USB.md)).
+Sur une carte, l'adresse de la plateforme et le token viennent des réglages enregistrés en flash
+([PROTOCOL-USB.md](PROTOCOL-USB.md)). Le simulateur a les siens par le dashboard ([SIMULATOR.md](SIMULATOR.md)).
 
 Avant sa première connexion WebSocket, le device demande à la plateforme l'adresse de son renderer. Il la redemande
 quand son renderer le refuse ou reste introuvable : [Reconnexion](#reconnexion) dit quand.
@@ -68,9 +68,9 @@ Le device **met cette réponse en cache localement** et repart dessus si la plat
 appel suivant, au démarrage ou non. Sans ce cache, une panne de la plateforme empêcherait tout redémarrage, ce qui
 contredirait l'autonomie garantie par [ADR-0008](adr/0008-renderer-autonome.md).
 
-Un device arrêté par un `401` reste configurable par USB, et repart avec les réglages qu'il reçoit.
+Une carte arrêtée par un `401` reste configurable par USB, et repart avec les réglages qu'il reçoit.
 
-C'est le seul échange HTTP du cycle de vie d'un device, et le seul en JSON.
+C'est le seul échange HTTP du cycle de vie d'un device, et son seul échange en JSON par le réseau.
 
 Ce que fait un firmware selon la réponse, au démarrage comme ensuite :
 

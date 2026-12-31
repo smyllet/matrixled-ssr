@@ -40,6 +40,9 @@ non l'emprunt d'identité d'une dalle, ni une prévisualisation
 **Panel** *(dalle)* — Le composant physique qui émet la lumière. Une dalle HUB75, par exemple 64×32.
 Le terme désigne le matériel d'affichage, jamais l'appareil qui le pilote.
 
+**Carte** — Le Matrix Portal S3 lui-même, l'objet que l'on flashe et que l'on branche. Elle devient un **device** quand elle porte
+le token d'un device du registre, et peut en changer. Une carte neuve n'en est aucun.
+
 **HUB75** — L'interface des dalles LED matricielles utilisées par le projet. À ne pas confondre avec les
 **rubans adressables** (WS2812B, SK6812, APA102), qui ne sont pas supportés
 ([ADR-0005](adr/0005-hub75-dabord.md)) et dont relèvent les notions d'ordre de couleurs et de mappage
@@ -69,6 +72,9 @@ fréquence. Voir [ADR-0007](adr/0007-plan-de-controle-wss.md).
 dashboard, en SSE, strictement descendant. Il ne porte qu'un identifiant, le dashboard relisant ensuite par
 l'API REST ([PROTOCOL-DASHBOARD.md](PROTOCOL-DASHBOARD.md)). **Ce n'est pas le plan de contrôle**, qui désigne
 strictement renderer ↔ Adonis — malgré une enveloppe de même forme.
+
+**Configuration par USB** — L'échange par lequel le dashboard écrit dans une carte son WiFi, l'adresse de la plateforme et son
+token, par un câble et sans passer par Adonis ([PROTOCOL-USB.md](PROTOCOL-USB.md)).
 
 **Bootstrap** — L'appel par lequel un device demande à la plateforme l'adresse de son renderer : au démarrage, avant de
 s'y connecter ([ADR-0009](adr/0009-bootstrap-par-redirection.md)), puis quand ce renderer le refuse ou reste introuvable

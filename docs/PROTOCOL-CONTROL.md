@@ -266,8 +266,9 @@ Une scène que plus aucun device ne référence est oubliée.
 
 #### Rotation d'un credential
 
-La rotation est la réponse à une fuite pour n'importe quel device ([ADR-0012](adr/0012-format-des-tokens.md)), et le
-moyen par lequel le simulateur obtient un token utilisable
+La rotation est la réponse à une fuite pour n'importe quel device ([ADR-0012](adr/0012-format-des-tokens.md)), le moyen de
+donner un token à une carte configurée par USB ([PROTOCOL-USB.md](PROTOCOL-USB.md#token)), et le moyen par lequel le
+simulateur obtient un token utilisable
 ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)).
 
 Adonis envoie le registre portant la nouvelle empreinte **avant** de rendre le secret à son demandeur. Il refuse la

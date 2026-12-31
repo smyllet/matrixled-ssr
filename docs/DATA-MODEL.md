@@ -197,7 +197,8 @@ mxd_71ce04ba82df_4d2f…   device
 - l'étiquette de tête porte la portée : un token de device présenté sur le canal renderer est rejeté sans même
   vérifier le secret.
 - un credential se **remplace**, il ne se relit pas. La rotation crée un nouveau secret — affiché une fois lui
-  aussi — et invalide immédiatement le précédent. C'est la réponse à une fuite, et le moyen par lequel le
+  aussi — et invalide immédiatement le précédent. C'est la réponse à une fuite, le moyen de donner un token à une carte qui
+  n'a pas celui du device ([PROTOCOL-USB.md](PROTOCOL-USB.md#token)), et le moyen par lequel le
   simulateur obtient un token utilisable au clic sur « Connecter »
   ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)). Route : `POST /api/v1/devices/:id/credential`
   pour un device, `POST /api/v1/renderers/:id/token` pour un renderer, réservées au propriétaire.

@@ -115,6 +115,10 @@ relève environ 3,4 A en pratique sur une 64×32 et recommande 4 A.
 
 La masse commune passe par le connecteur HUB75.
 
+C'est le montage de développement. La carte y verra un ordinateur et gardera la dalle noire une fois
+[#111](https://github.com/smyllet/matrixled-ssr/issues/111) livré : il faudra alors compiler l'environnement
+`matrixportal_s3_panel_on` pour voir l'image ([Brancher un ordinateur](#brancher-un-ordinateur)).
+
 **Ne pas relier la borne à vis 5V de la carte à la dalle quand celle-ci a sa propre alimentation.** Cette borne est
 une **sortie**, reliée directement au 5 V de l'USB : le fil rouge entre la carte et la dalle mettrait les deux
 alimentations en parallèle, au risque d'endommager le matériel. Adafruit déconseille d'alimenter la carte par

@@ -43,8 +43,11 @@ Chaque message tient sur **une ligne** : le caractère `@`, un objet JSON en UTF
   n'écrit jamais au journal une ligne qui commence par `@`, et ne coupe pas une ligne par une autre.
 - Une ligne fait **2 048 octets** au plus, `@` compris et `\n` non compris, dans les deux sens. La carte jette une ligne plus
   longue jusqu'au `\n` suivant, puis répond `bad_request`.
-- Le premier fragment reçu à l'ouverture du port peut être une ligne coupée : le dashboard envoie d'abord un `\n`, et ne lit
-  qu'à partir de la première ligne complète.
+- **Le tampon de réception de la carte fait 4 096 octets au moins** : elle ne lit pas l'USB pendant une opération réseau, et
+  l'USB perd sans erreur ce qui dépasse. Celui du framework, de 256 octets, ne suffit pas.
+- À l'ouverture du port, le dashboard envoie d'abord un `\n`, qui termine une commande restée coupée. Une fin de ligne reçue à
+  ce moment ne commence pas par `@` ou n'est pas du JSON valide : il l'ignore.
+- Le dashboard laisse le signal **DTR actif** : sans lui, le pilote USB de la carte n'écrit rien, sans erreur.
 - **Ouvrir ou fermer le port ne redémarre pas la carte.** C'est à vérifier sur la carte : le pilote USB du framework la redémarre
   sur certaines suites des signaux DTR et RTS, dont se sert le flash.
 
@@ -55,7 +58,10 @@ Le dashboard demande, la carte répond. Elle n'envoie jamais de message d'elle-m
 - `id` est un entier de 0 à 2³¹ − 1 choisi par le dashboard, et recopié dans la réponse.
 - Le dashboard n'envoie une commande qu'après la réponse à la précédente, ou son délai. Il ignore une réponse dont l'`id`
   n'est pas celui qu'il attend.
+- Une commande renvoyée faute de réponse garde son `id` : la première réponse suffit, les suivantes sont ignorées.
 - Un champ inconnu est ignoré, dans les deux sens.
+- **Après chaque réponse, la carte attend 3 s avant de commencer une opération réseau**, pour pouvoir lire la commande suivante.
+  Une connexion déjà établie continue.
 
 Réponse à une commande exécutée, puis à une commande refusée :
 
@@ -104,7 +110,10 @@ connaît pas, et le dit.
 ```
 
 Les réseaux que la carte capte, donc en 2,4 GHz seulement : un par nom, avec son signal le plus fort, du plus fort au plus
-faible, 20 au plus. Un réseau caché ou dont le nom n'est pas en UTF-8 n'y figure pas.
+faible, 20 au plus, et moins si la ligne dépasserait 2 048 octets. Un réseau caché, ou dont le nom n'est pas en UTF-8 ou contient
+un caractère de contrôle, n'y figure pas.
+
+La carte abandonne une tentative de connexion au WiFi en cours, qui empêcherait la recherche, et la reprend ensuite.
 
 ### `test`
 
@@ -117,6 +126,7 @@ faible, 20 au plus. Un réseau caché ou dont le nom n'est pas en UTF-8 n'y figu
 La carte se connecte au réseau, puis appelle le [bootstrap](PROTOCOL-DEVICE.md#bootstrap) de la plateforme. **Elle
 n'enregistre rien**, et ne touche pas au cache du bootstrap.
 
+- `settings` est toujours présent. Vide (`{}`), il essaie les réglages enregistrés.
 - Un réglage absent prend sa valeur enregistrée. S'il n'y en a pas, la réponse est `invalid_settings`.
 - Un `ssid` différent de celui enregistré exige `password` : l'ancien mot de passe n'est jamais essayé sur un autre réseau.
 - **`"token": ""` essaie la plateforme sans token.** C'est ce que fait le dashboard avant d'en régénérer un. La plateforme répond
@@ -130,13 +140,16 @@ n'enregistre rien**, et ne touche pas au cache du bootstrap.
 
 | `platform` | Sens |
 |------------|------|
-| `ok` | `200` avec une réponse de bootstrap valide, ou `401` sans token |
+| `ok` | `200` avec un corps de la forme d'un bootstrap, ou `401` sans token |
 | `token_refused` | `401` avec un token |
 | `unreachable` | Aucune réponse HTTP : adresse, réseau, pare-feu ou certificat |
 | `unexpected` | Toute autre réponse : ce n'est sans doute pas la plateforme |
 | `skipped` | Le WiFi n'a pas marché |
 
-L'essai interrompt la connexion au renderer. Quel que soit son résultat, la carte revient ensuite à ses réglages enregistrés.
+`ok` ne dit pas que le device affichera une image : `renderer_urls` peut être vide, et `panel` différer de la dalle.
+
+L'essai interrompt la connexion au renderer. Quel que soit son résultat, la carte répond, puis revient à ses réglages
+enregistrés.
 
 ### `save`
 
@@ -149,7 +162,9 @@ L'essai interrompt la connexion au renderer. Quel que soit son résultat, la car
 Mêmes règles que `test` pour un réglage absent et pour le mot de passe. Un `token` vide est refusé : `invalid_settings`.
 
 La carte contrôle tout, écrit, répond, puis se reconnecte avec les nouveaux réglages. **Elle ne redémarre pas** : le port
-disparaîtrait sous le dashboard.
+disparaîtrait sous le dashboard. Elle repart pourtant **comme après un redémarrage** : elle oublie les adresses de renderer en
+mémoire, les délais de retrait et un arrêt par `401`, puis rappelle le bootstrap. Son cache suit les règles habituelles : il est
+ignoré si l'adresse de la plateforme ou le token a changé.
 
 ### Délais
 
@@ -158,7 +173,7 @@ répondre quand elle cherche sa plateforme ou son renderer.
 
 | Commande | Le dashboard attend |
 |----------|---------------------|
-| `info` | 2 s, puis la renvoie, pendant 40 s en tout |
+| `info` | 5 s, puis la renvoie, pendant 40 s en tout |
 | `scan` | 40 s |
 | `test` | 90 s |
 | `save` | 40 s |
@@ -180,8 +195,8 @@ navigateur.
 2. **Régler.** Le réseau se choisit dans la liste de `scan`, ou se saisit à la main. Sur le réseau déjà enregistré, un mot de passe
    laissé vide est gardé, et une case dit que le réseau est ouvert. L'adresse de la plateforme est préremplie.
 3. **Essayer.** Le dashboard envoie `test`. En cas d'échec, il dit quoi corriger, et propose « Enregistrer quand même ».
-4. **Enregistrer.** Le dashboard obtient un token s'il en faut un, envoie `save`, puis un `test` sans aucun réglage, qui
-   essaie ce que la carte a enregistré. Il affiche le résultat.
+4. **Enregistrer.** Le dashboard obtient un token s'il en faut un, envoie `save`, puis aussitôt un `test` avec
+   `settings` vide, qui essaie ce que la carte a enregistré. Il affiche le résultat.
 
 ### Adresse de la plateforme
 
@@ -198,7 +213,8 @@ l'ordinateur sur le réseau local. Une telle adresse est refusée si elle est sa
 | Tout autre cas, ou régénération demandée par l'utilisateur | Un nouveau, par `POST /api/v1/devices/:id/credential` |
 
 - **La régénération vient après l'essai**, juste avant `save` : un mauvais mot de passe WiFi n'invalide aucun token.
-- Elle est annoncée avant d'être faite : l'ancien token cesse de marcher, sur cette carte ou sur une autre.
+- **L'utilisateur la confirme**, prévenu que l'ancien token cesse de marcher, sur cette carte ou sur une autre
+  ([ADR-0021](adr/0021-credential-du-simulateur-par-rotation.md)).
 - Si le renderer est hors ligne, la plateforme la refuse (`E_RENDERER_OFFLINE`). **Rien n'est alors enregistré sur la carte**, et
   le dashboard explique quoi faire.
 - Si `save` échoue après elle, par exemple parce que le câble est débranché, le dashboard garde le nouveau token en mémoire et le
@@ -210,5 +226,8 @@ l'ordinateur sur le réseau local. Une telle adresse est refusée si elle est sa
 
 Ils n'empêchent pas de continuer :
 
-- la carte porte le token d'un autre device, qu'elle ne sera plus ;
+- le préfixe du token de la carte est celui d'un autre device de l'utilisateur : le dashboard le nomme, et dit que la carte ne le
+  sera plus ;
+- ce préfixe n'est celui d'aucun de ses devices : le dashboard dit seulement que la carte porte un token qu'il ne connaît pas,
+  peut-être un ancien token de ce device ;
 - la dalle annoncée par la carte n'a pas la taille du device : il n'affichera rien.
