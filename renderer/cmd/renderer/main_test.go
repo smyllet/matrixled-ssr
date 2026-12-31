@@ -82,7 +82,7 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("89-2 89-7 89-8 a device is served from the registry, and stays so once the platform refuses the renderer", func(t *testing.T) {
+	t.Run("89-2 89-7 89-8 123-8 a device is served from the registry, and stays so once the platform refuses the renderer", func(t *testing.T) {
 		endpoints, hellos := make(chan string, 1), make(chan control.Hello, 1)
 		revoke, revoked := make(chan struct{}), make(chan struct{})
 		platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +113,7 @@ func TestRun(t *testing.T) {
 		endpoint := waitFor(t, "renderer.hello", endpoints)
 
 		declared := control.Hello{
-			Version:          version,
+			Version:          "dev",
 			ProtocolVersions: []int{1},
 			Capabilities: control.Capabilities{
 				PanelTypes:          []string{"hub75"},

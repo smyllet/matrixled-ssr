@@ -24,11 +24,10 @@ import (
 	"github.com/smyllet/matrixled-ssr/renderer/internal/state"
 )
 
-const (
-	version = "0.1.0"
+// version is that of the image, set by the linker: see the Dockerfile.
+var version = "dev"
 
-	shutdownTimeout = 5 * time.Second
-)
+const shutdownTimeout = 5 * time.Second
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
