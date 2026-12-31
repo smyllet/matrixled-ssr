@@ -60,8 +60,8 @@ Le dashboard demande, la carte répond. Elle n'envoie jamais de message d'elle-m
   n'est pas celui qu'il attend.
 - Une commande renvoyée faute de réponse garde son `id` : la première réponse suffit, les suivantes sont ignorées.
 - Un champ inconnu est ignoré, dans les deux sens.
-- **Après chaque réponse, la carte attend 3 s avant de commencer une opération réseau**, pour pouvoir lire la commande suivante.
-  Une connexion déjà établie continue.
+- **Après chaque réponse, la carte attend 3 s avant de commencer d'elle-même une opération réseau**, pour pouvoir lire la commande
+  suivante. Une commande reçue s'exécute aussitôt, et une connexion déjà établie continue.
 
 Réponse à une commande exécutée, puis à une commande refusée :
 
