@@ -34,7 +34,7 @@ middleware d'authentification.
 
 **Le flux vit aussi longtemps que le périmètre connecté.** Le client l'ouvre à l'affichage du layout
 authentifié et le ferme quand il en sort. Il ne peut pas l'ouvrir plus tôt : sans session, la requête est refusée
-en `401`, et un `EventSource` refusé ne se reconnecte jamais — les listes resteraient figées après la connexion.
+en `401`, et le client la retenterait en vain jusqu'à la connexion.
 Fermer le flux suffit à se désabonner, le serveur oublie les abonnements avec lui.
 
 Un ping est émis toutes les **20 secondes**, sous les délais d'inactivité usuels des intermédiaires.
@@ -121,24 +121,30 @@ concernée, laquelle contient déjà l'entité créée ou ne contient plus l'ent
 
 ## Reconnexion, et son échec
 
-`EventSource` reconnecte nativement, et le client ré-enregistre ses abonnements de lui-même. Il n'y a **aucune
-resynchronisation** à spécifier : la relecture qui suit chaque message repart de la source de vérité, donc une
-coupure ne peut faire perdre que des notifications, pas de l'état.
+`EventSource` reconnecte nativement après une coupure, mais **abandonne à la première réponse autre que `200`**. C'est ce
+que rend un reverse proxy (`404`, `502`) pendant que la plateforme redémarre : chaque mise à jour laisserait les
+dashboards ouverts sans flux. Le dashboard ouvre donc un nouveau flux dans ce cas, après 1 s, puis 2, 4, 8, 16 et 30 s,
+**sans jamais s'arrêter**. Le client ré-enregistre ensuite ses abonnements de lui-même.
 
-Mais le client **abandonne définitivement** après `maxReconnectAttempts` tentatives — 5 par défaut. Le SSE
-étant le **seul** chemin de rafraîchissement, l'interface cesse alors de refléter quoi que ce soit, **y compris
-les actions de l'utilisateur lui-même** : il crée une scène, la requête réussit, et la liste ne bouge pas.
+Les notifications émises pendant la coupure sont perdues. Le client **relit donc les listes** quand ses abonnements sont
+rétablis : un redémarrage change la présence des renderers, et aucun message ne le redirait.
 
-Une péremption silencieuse est pire qu'un échec visible. Le dashboard affiche donc un bandeau invitant à
-recharger la page, seul moyen de reprendre un flux — le client ne se rétablit pas tout seul passé ce point.
+Le SSE étant le **seul** chemin de rafraîchissement, l'interface ne reflète plus rien pendant une coupure, **y compris
+les actions de l'utilisateur lui-même** : il crée une scène, la requête réussit, et la liste ne bouge pas. Une péremption
+silencieuse est pire qu'un échec visible : après cinq tentatives échouées, le dashboard affiche un bandeau, qu'il retire
+dès que le flux revient.
 
-Un `401` sur un abonnement signifie une session expirée, et redirige vers la page de connexion.
+Un `401` sur un abonnement signifie une session expirée, et redirige vers la page de connexion. Un flux refusé, lui, ne
+donne pas son code HTTP : à chaque nouvelle tentative, le client lit aussi le profil, dont le `401` a le même effet.
 
 ## Conséquences d'exploitation
 
 **Mono-instance.** Il n'y a pas de transport partagé entre processus : une diffusion n'atteint que les clients
 connectés au **même** process. Derrière un répartiteur de charge, une partie des clients ne recevrait rien, et
 **silencieusement** — leur flux resterait ouvert. Voir [ADR-0022](adr/0022-notifications-dashboard-par-sse.md).
+
+**Arrêt de la plateforme.** Les flux ouverts sont coupés au début de l'arrêt, après les connexions de contrôle : le serveur
+HTTP attend la fin de chaque connexion pour s'arrêter, et un flux n'en a pas.
 
 **Reverse proxy.** La réponse porte déjà `X-Accel-Buffering: no`, ce qui suffit à désactiver la mise en tampon
 des proxys qui l'honorent. La **compression**, en revanche, doit être désactivée sur `__transmit/events` : un

@@ -466,7 +466,7 @@
     },
     "connectionLost": {
       "title": "Mises à jour temps réel interrompues",
-      "description": "La connexion au serveur a été perdue et n'a pas pu être rétablie. Cette page ne reflète plus aucune modification, y compris les vôtres. Rechargez pour vous reconnecter.",
+      "description": "La connexion au serveur a été perdue. Tant qu'elle n'est pas rétablie, cette page ne reflète plus aucune modification, y compris les vôtres. La reconnexion est retentée automatiquement ; vous pouvez aussi recharger la page.",
       "reload": "Recharger"
     },
     "offlineGrace": {

@@ -73,9 +73,9 @@ aurait introduit une dépendance opérationnelle pour un problème que personne 
 
 ## Conséquences
 
-- **Le SSE est le seul chemin de rafraîchissement du dashboard.** Sa perte définitive — le client abandonne
-  après cinq reconnexions — fige l'interface sur les actions de l'utilisateur lui-même. D'où un bandeau
-  invitant à recharger : une péremption silencieuse est pire qu'un échec visible.
+- **Le SSE est le seul chemin de rafraîchissement du dashboard.** Sa coupure fige l'interface, même sur les
+  actions de l'utilisateur lui-même. D'où une reconnexion sans limite et un bandeau quand elle tarde : une
+  péremption silencieuse est pire qu'un échec visible.
 - **Mono-instance.** Sans transport partagé, une diffusion n'atteint que les clients du même process. Derrière
   un répartiteur de charge, une partie des clients ne recevrait rien, **silencieusement**. C'est acceptable tant
   que le déploiement est mono-process ; passer à plusieurs impose de choisir un transport avant de répartir.

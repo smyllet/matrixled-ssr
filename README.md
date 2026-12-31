@@ -63,6 +63,7 @@ Commencer par le [glossaire](docs/GLOSSARY.md) puis l'[architecture](docs/ARCHIT
 | [PROTOCOL-CONTROL.md](docs/PROTOCOL-CONTROL.md) | Protocole de contrôle renderer ↔ Adonis |
 | [SELF-HOSTING.md](docs/SELF-HOSTING.md) | Contrat d'un renderer tiers |
 | [SIMULATOR.md](docs/SIMULATOR.md) | Simulateur, implémentation de référence |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installer la plateforme sur un serveur, la mettre à jour, la sauvegarder |
 | [HARDWARE.md](docs/HARDWARE.md) | Matériel, brochage, alimentation |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | Bande passante, budgets, méthode de mesure |
 
@@ -115,6 +116,8 @@ manque — volume créé avant l'ajout du script d'initialisation — la recrée
 Le renderer se lance à part, une fois la plateforme démarrée : voir [renderer/README.md](renderer/README.md).
 Pour voir son image dans le dashboard, voir le [simulateur](docs/SIMULATOR.md#lancer-le-renderer-et-le-simulateur) ;
 sur une vraie dalle, voir [firmware/README.md](firmware/README.md).
+
+Pour l'installer sur un serveur, voir [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Licence
 

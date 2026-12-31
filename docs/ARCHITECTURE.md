@@ -87,6 +87,19 @@ réduites à un identifiant : le dashboard relit ensuite la ressource par l'API 
 | Renderer — WebSocket device | 8889 | Devices du réseau |
 | PostgreSQL (développement) | 5433 | Adonis uniquement |
 
+Ce sont les ports de développement. En production (`docker/compose.production.yml`), **aucun n'est publié** : un reverse
+proxy leur donne deux noms de domaine, en HTTPS
+([ADR-0032](adr/0032-deux-domaines-derriere-un-traefik-existant.md)). [DEPLOYMENT.md](DEPLOYMENT.md) décrit l'installation.
+
+| Adresse publique | Servie par |
+|------------------|------------|
+| `wss://<domaine du renderer>/` | le renderer par défaut |
+| `https://<domaine de la webapp>/`, dont `/api`, `/__transmit` et le canal de contrôle | AdonisJS, port 3333 |
+
+AdonisJS y sert aussi le dashboard, généré en fichiers statiques : il n'y a pas de serveur Nuxt en production. Un chemin
+inconnu y reçoit la page du dashboard, qui affiche la route demandée, sauf sous `/api`, `/__transmit` et `/health`, où il
+reste un `404` JSON.
+
 Un renderer **n'expose aucun port à la plateforme**. Le seul port qu'il ouvre sert à ses devices.
 
 ## Démarrage d'un device
@@ -153,7 +166,7 @@ Voir [PROTOCOL-CONTROL.md](PROTOCOL-CONTROL.md).
 
 L'inscription est publique : quiconque connaît l'adresse de la plateforme pourrait créer un compte. Elle est donc
 **fermée par défaut en production**, et `SIGNUP_ENABLED` la rouvre. Fermée, l'API refuse avec `E_SIGNUP_CLOSED`, et les
-comptes se créent sur le serveur avec `node ace user:create`. Voir
+comptes se créent sur le serveur avec la commande `user:create` ([DEPLOYMENT.md](DEPLOYMENT.md#premier-affichage)). Voir
 [ADR-0030](adr/0030-inscription-fermee-en-production.md).
 
 ## Resynchronisation

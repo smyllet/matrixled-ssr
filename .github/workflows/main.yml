@@ -1,0 +1,23 @@
+name: Main
+
+# On each push to main: the CI, then the images sha-<short sha> and main. Never
+# latest nor a version, which only release.yml sets.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    if: github.repository == 'smyllet/matrixled-ssr'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml

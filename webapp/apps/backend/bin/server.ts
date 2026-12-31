@@ -52,10 +52,16 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
      * Terminating hooks run in reverse order of registration, and Adonis
      * registers the one closing the HTTP server once it listens. Registered
      * from `ready`, which comes after, this one runs first: the server's close
-     * waits for every open WebSocket, so the renderers must be let go before.
+     * waits for every open connection, so the renderers and the event streams of
+     * the dashboards must be let go before. Transmit closes its streams too, but
+     * in the shutdown of its provider, which comes after the server's close.
      */
     app.ready(() => {
-      app.terminating(() => rendererControl.close())
+      app.terminating(async () => {
+        const { default: transmit } = await import('@adonisjs/transmit/services/main')
+        await rendererControl.close()
+        transmit.closeAllStreams()
+      })
     })
     app.listen('SIGTERM', () => app.terminate())
     app.listenIf(app.managedByPm2, 'SIGINT', () => app.terminate())

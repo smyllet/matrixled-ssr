@@ -466,7 +466,7 @@
     },
     "connectionLost": {
       "title": "Live updates stopped",
-      "description": "The connection to the server was lost and could not be restored. This page no longer reflects any change, your own included. Reload to reconnect.",
+      "description": "The connection to the server was lost. Until it is back, this page no longer reflects any change, your own included. It keeps trying to reconnect; you can also reload.",
       "reload": "Reload"
     },
     "offlineGrace": {

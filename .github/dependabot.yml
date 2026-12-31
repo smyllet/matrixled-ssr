@@ -23,6 +23,41 @@ updates:
     commit-message:
       prefix: chore
 
+  # Base images, pinned by digest next to their tag. The Node major follows
+  # .nvmrc, upgraded on purpose.
+  - package-ecosystem: docker
+    directories: [/webapp, /renderer]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      docker:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  # PostgreSQL of compose.production.yml and Traefik of the smoke test. Our own
+  # images have no fixed tag there, and are skipped. A PostgreSQL major needs a
+  # migration of its data.
+  - package-ecosystem: docker-compose
+    directory: /docker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      docker-compose:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+
   # Minor and patch updates are grouped, so that packages released together are
   # upgraded together. Each major gets its own pull request: it needs a review.
   - package-ecosystem: npm

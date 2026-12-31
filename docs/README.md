@@ -34,6 +34,12 @@
 | [SELF-HOSTING.md](SELF-HOSTING.md) | Contrat d'un renderer tiers | Renderer |
 | [SIMULATOR.md](SIMULATOR.md) | Simulateur, implémentation de référence | Frontend |
 
+### Exploitation
+
+| Document | Contenu |
+|----------|---------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Installer la plateforme sur un serveur, la mettre à jour, la sauvegarder |
+
 ### Références
 
 | Document | Contenu |
@@ -50,7 +56,7 @@
 | Frame complète 64×32 | 6 153 octets, soit 1,48 Mbit/s en flux permanent |
 | Géométrie maximale | 65 536 pixels (256×256), limite du protocole |
 | Scène → device | même géométrie, ou un multiple entier `k` identique sur les deux axes ([ADR-0018](adr/0018-geometrie-native-de-la-scene.md)) |
-| Ports | Nuxt 3000, Adonis 3333, renderer 8889, PostgreSQL 5433 en développement |
+| Ports | en développement : Nuxt 3000, Adonis 3333, renderer 8889, PostgreSQL 5433. En production, un domaine pour la webapp et un pour le renderer, en HTTPS ([ARCHITECTURE.md](ARCHITECTURE.md#ports)) |
 
 ## Conventions
 

@@ -59,6 +59,7 @@ export default defineConfig({
     () => import('#providers/control_plane_provider'),
     () => import('@adonisjs/bouncer/bouncer_provider'),
     () => import('@adonisjs/transmit/transmit_provider'),
+    () => import('@adonisjs/static/static_provider'),
   ],
 
   /*

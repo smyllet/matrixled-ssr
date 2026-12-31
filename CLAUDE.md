@@ -144,6 +144,25 @@ pio run -t upload && pio device monitor               # needs the board
 Whatever can be decided without the board goes in `lib/device_core`, which includes no Arduino header; `src/` is a
 thin adapter that no test covers. `include/settings.h` holds secrets: never print them to the serial log.
 
+### Production images
+
+`webapp/Dockerfile` and `renderer/Dockerfile`, run by `docker/compose.production.yml` behind a Traefik that is not part
+of it. The smoke test runs that very file behind a throwaway Traefik, in its own Compose project; it needs Docker and
+Node 24, and takes about 30 seconds once the build layers are cached:
+
+```bash
+docker/smoke_test.sh            # builds both images, checks them, removes everything
+docker/smoke_test.sh <version>  # same checks on existing images
+```
+
+The CI runs it on every pull request. `main.yml` (push to `main`) and `release.yml` (git tag `vX.Y.Z`) call `ci.yml`, then
+`publish.yml`, which tests the images before tagging them on GHCR
+([ADR-0033](docs/adr/0033-images-publiees-par-la-ci.md)). `docs/DEPLOYMENT.md` is the guide of the server.
+
+The webapp image applies the migrations, then serves the API and the generated dashboard from `public/`
+(`config/static.ts`, and `app/exceptions/handler.ts` for the pages). In development that folder does not exist, and `/`
+is a 404.
+
 ## Definition of done
 
 Implementation follows the [implement-feature](.claude/skills/implement-feature/SKILL.md) skill, review follows
@@ -212,7 +231,7 @@ Three ordering constraints come with it:
   its own entrypoint, so `tests/functional/server_entrypoint.spec.ts` starts the real one.
 - **Shutdown.** Node's `server.close()` waits for upgraded sockets, so the control connections must be closed
   first. `bin/server.ts` registers that close from `app.ready`, which makes it run before Adonis's own
-  terminating hook.
+  terminating hook. The event streams of the dashboards are closed there too, for the same reason.
 - **Tests.** Presence, hellos and registries are handled off the request path. `tests/bootstrap.ts` waits for
   them before each test's migrations, whose Lucid advisory lock fails when a concurrent query splits it across two
   pooled connections.
@@ -262,7 +281,7 @@ instance — see [ADR-0024](docs/adr/0024-canal-de-controle-sur-le-serveur-http.
   `useDashboardEvents()` (called once, in `layouts/default.vue`) subscribes to `users/<id>` and `platform`, and
   turns each event into a `refreshNuxtData()` of the matching list. It is the **only** refresh path — a
   component that mutates data must not invalidate anything locally. The stream opens and closes with that layout,
-  never from a plugin: opened before the sign-in it is refused, and never reopens. See
+  never from a plugin: opened before the sign-in it is refused, and retries in vain. See
   `docs/PROTOCOL-DASHBOARD.md`.
 - A submit button is disabled on `form.isSubmitting`, never `form.meta.value.pending`: the latter is also true
   while a blur validates, which swallows the very click that caused the blur.
