@@ -1,7 +1,8 @@
 # Déployer la plateforme
 
 > Décisions : [ADR-0032](adr/0032-deux-domaines-derriere-un-traefik-existant.md) (topologie),
-> [ADR-0033](adr/0033-images-publiees-par-la-ci.md) (images). Adresses et ports : [ARCHITECTURE.md](ARCHITECTURE.md#ports).
+> [ADR-0033](adr/0033-images-publiees-par-la-ci.md) (images), [ADR-0034](adr/0034-une-version-par-composant.md) (versions).
+> Adresses et ports : [ARCHITECTURE.md](ARCHITECTURE.md#ports).
 
 Installe le dashboard, l'API, le renderer par défaut et PostgreSQL sur un serveur, derrière un Traefik.
 
@@ -33,18 +34,19 @@ Le certificat doit venir d'une autorité publique, comme Let's Encrypt : le firm
 
 ## Choisir la version
 
-`MATRIXLED_VERSION` désigne les deux images à la fois.
+La webapp et le renderer ont chacun leur version : `WEBAPP_VERSION` et `RENDERER_VERSION`. **Seule la dernière webapp avec le
+dernier renderer est garantie**, donc les mettre à jour ensemble.
 
 | Valeur | Contenu |
 |--------|---------|
-| `latest` (défaut) | La plus haute version publiée |
+| `latest` (défaut) | La plus haute version publiée de ce composant |
 | `1.2.3` | Cette version, qui ne change jamais. Conseillé : chaque mise à jour est alors un choix |
 | `1.2`, `1` | La plus haute version de cette ligne. Pas de `0` |
 | `main` | Le dernier commit de `main`. Ses migrations peuvent interdire de revenir à une version publiée |
 | `sha-<7 caractères>` | Ce commit de `main` |
 
-**Tant qu'aucune [release](https://github.com/smyllet/matrixled-ssr/releases) n'existe, `latest` n'existe pas : mettre
-`MATRIXLED_VERSION=main`.**
+**Tant qu'un composant n'a pas de [release](https://github.com/smyllet/matrixled-ssr/releases), son `latest` n'existe pas :
+mettre sa variable à `main`.**
 
 Une erreur `denied` ou `unauthorized` au téléchargement signifie que les images sont encore privées, comme tout paquet GHCR à
 sa première publication. Au choix :
@@ -63,7 +65,7 @@ sa première publication. Au choix :
 | `APP_KEY` | oui | Clé qui chiffre les cookies |
 | `DB_PASSWORD` | oui | Mot de passe de PostgreSQL |
 | `PLATFORM_RENDERER_TOKEN` | oui | Token du renderer par défaut ([ADR-0013](adr/0013-provisionnement-du-renderer-plateforme.md)) |
-| `MATRIXLED_VERSION` | tant qu'il n'y a pas de release | [Version](#choisir-la-version) des images |
+| `WEBAPP_VERSION`, `RENDERER_VERSION` | tant que le composant n'a pas de release | [Version](#choisir-la-version) de chaque image |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER` | si le défaut ne convient pas | [Noms de Traefik](#prérequis) |
 | `SIGNUP_ENABLED` | non | `true` ouvre l'inscription à tous, fermée par défaut ([ADR-0030](adr/0030-inscription-fermee-en-production.md)) |
 | `LOG_LEVEL` | non | Détail du journal de la webapp, `info` par défaut |
@@ -96,7 +98,8 @@ docker compose up -d --wait
 [`compose.production.yml`](../docker/compose.production.yml) se suffit à lui-même : une interface qui gère des stacks Compose peut
 aussi le déployer tel quel, avec les mêmes variables.
 
-Pour une version publiée, prendre le fichier de son tag : `v1.2.3` au lieu de `main` dans l'adresse.
+Pour des versions publiées, prendre le fichier au tag de la release la plus récente, webapp ou renderer : celle que GitHub
+marque [« Latest »](https://github.com/smyllet/matrixled-ssr/releases/latest). Ses notes en donnent l'adresse.
 
 ### Vérifier
 
@@ -147,13 +150,18 @@ sa scène. Sans matériel, un device de type *Simulateur* s'ouvre dans la page *
 ## Mettre à jour
 
 1. [Sauvegarder](#sauvegarder).
-2. Lire les notes de la [release](https://github.com/smyllet/matrixled-ssr/releases), et reprendre `compose.production.yml` s'il
-   a changé. Il fixe aussi la version de PostgreSQL.
-3. Changer `MATRIXLED_VERSION`, puis redéployer : `docker compose pull && docker compose up -d --wait`.
+2. Lire les notes des [releases](https://github.com/smyllet/matrixled-ssr/releases) des deux composants, et reprendre le
+   `compose.production.yml` de [la plus récente](https://github.com/smyllet/matrixled-ssr/releases/latest) s'il a changé. Il
+   fixe aussi la version de PostgreSQL.
+3. Changer `WEBAPP_VERSION` et `RENDERER_VERSION`, puis redéployer : `docker compose pull && docker compose up -d --wait`.
 
 Un tag mobile (`latest`, `main`, `1.2`) ne se met à jour que si l'image est téléchargée à nouveau. La webapp applique les
 migrations avant de répondre. Si l'une échoue, elle redémarre en boucle, et la raison est dans son
 [journal](#journaux-et-pannes).
+
+**Si le `.env` contient encore `MATRIXLED_VERSION`**, la remplacer par `WEBAPP_VERSION` et `RENDERER_VERSION` avant de
+redéployer avec le nouveau fichier Compose. L'ancienne variable y est ignorée sans message : les deux images passeraient à
+`latest`. Les valeurs `main` et `sha-…` se reprennent telles quelles.
 
 ### Revenir en arrière
 
@@ -199,7 +207,8 @@ docker exec "$(matrixled postgres)" psql --username=matrixled --dbname=postgres 
   --command='ALTER DATABASE matrixled_restored RENAME TO matrixled'
 ```
 
-Puis redémarrer, la webapp d'abord. Pour revenir à une ancienne version, changer plutôt `MATRIXLED_VERSION` et redéployer.
+Puis redémarrer, la webapp d'abord. Pour revenir à une ancienne version, changer plutôt `WEBAPP_VERSION` ou
+`RENDERER_VERSION` et redéployer.
 
 ```bash
 docker start "$(matrixled webapp)"
@@ -231,7 +240,7 @@ docker logs --tail 100 "$(matrixled renderer)"
 
 | Symptôme | Cause probable |
 |----------|----------------|
-| `manifest unknown` ou `not found` au déploiement | La version n'existe pas. Sans release, il faut `main` |
+| `manifest unknown` ou `not found` au déploiement | La version n'existe pas pour ce composant. Sans release, il faut `main` |
 | `denied` ou `unauthorized` au déploiement | Les images sont [privées](#choisir-la-version) |
 | `network … declared as external, but could not be found` | `TRAEFIK_NETWORK` ne désigne aucun réseau de `docker network ls` |
 | `404 page not found`, en texte brut | Traefik n'a pas de route : domaine, point d'entrée ou réseau erroné, ou conteneur pas encore `healthy` |
@@ -241,3 +250,23 @@ docker logs --tail 100 "$(matrixled renderer)"
 | Le domaine du renderer répond `503` | Le renderer n'a encore rien reçu de la plateforme : voir son journal |
 | La dalle n'affiche rien | La couleur de son [pixel de statut](../firmware/README.md#pixel-de-statut) dit à quelle étape elle s'arrête |
 | Le dashboard s'ouvre de l'extérieur, mais pas depuis le réseau du serveur, ni la dalle | La box ne renvoie pas vers elle-même : y déclarer les deux domaines avec l'adresse locale du serveur |
+
+## Publier une release
+
+Pour qui maintient le dépôt. Un tag git poussé sur un commit de `main` publie un composant, et lui seul :
+
+```bash
+git fetch origin
+git tag webapp-v1.2.3 origin/main      # ou renderer-v1.2.3, ou webapp-v1.2.3-rc.1
+git push origin webapp-v1.2.3
+```
+
+Le workflow *Release* passe la CI, essaie l'image avec le `latest` de l'autre composant, pose les tags, puis crée la release
+GitHub avec ses notes.
+
+- **Les deux composants ont changé** : pousser les deux tags, le second attend le premier. Si la webapp emploie une nouveauté
+  que le renderer doit connaître, publier le renderer d'abord et attendre la fin : le smoke test ne voit pas tous ces cas.
+- **Un contrat entre les deux casse** : publier d'abord une version qui accepte l'ancien et le nouveau, retirer l'ancien ensuite.
+- **La release échoue** : relancer le job en échec, ou tout le workflow. Une version publiée n'est ni reconstruite ni déplacée.
+- **L'autre composant n'a pas encore de release** : son image du même commit sert à l'essai. La release l'attend une vingtaine de
+  minutes, le temps que le workflow *Main* la publie.

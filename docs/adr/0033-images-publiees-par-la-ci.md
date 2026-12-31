@@ -1,6 +1,7 @@
 # ADR-0033 — Les images de production sont construites et essayées par la CI, puis publiées sur GHCR
 
-**Statut** : Accepté — 2026-12-30
+**Statut** : Accepté — 2026-12-30. La règle qui publie les deux images sous un même numéro, avec un tag git `vX.Y.Z`, est
+remplacée par [ADR-0034](0034-une-version-par-composant.md) ; le reste s'applique.
 
 ## Contexte
 
