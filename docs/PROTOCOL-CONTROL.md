@@ -132,7 +132,8 @@ caractères. Un `hello` qui dépasse est refusé en entier, rien n'est enregistr
 est fermée en `4000` — la borne protège la taille de la ligne, elle ne cherche pas à
 deviner quelle adresse était la bonne.
 
-`version` fait au plus 50 caractères ; chaque liste de `capabilities` au plus 100 entrées. `max_devices` et
+`version` est libre. Le renderer du dépôt y met celle de son image : `X.Y.Z`, `sha-…` pour un commit de `main`, `dev` pour un
+build local. Elle fait au plus 50 caractères ; chaque liste de `capabilities` au plus 100 entrées. `max_devices` et
 `max_pixels_per_device` sont des entiers positifs, le second d'au plus 65 536. Un champ inconnu est ignoré.
 
 ### `device.status`

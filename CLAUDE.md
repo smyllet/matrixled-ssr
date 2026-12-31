@@ -151,13 +151,17 @@ of it. The smoke test runs that very file behind a throwaway Traefik, in its own
 Node 24, and takes about 30 seconds once the build layers are cached:
 
 ```bash
-docker/smoke_test.sh            # builds both images, checks them, removes everything
-docker/smoke_test.sh <version>  # same checks on existing images
+docker/smoke_test.sh                                       # builds both images, checks them, removes everything
+docker/smoke_test.sh <webapp version> <renderer version>   # same checks on existing images; `build` builds that one
+.github/scripts/test.sh                                    # release scripts, without Docker nor network
 ```
 
-The CI runs it on every pull request. `main.yml` (push to `main`) and `release.yml` (git tag `vX.Y.Z`) call `ci.yml`, then
-`publish.yml`, which tests the images before tagging them on GHCR
-([ADR-0033](docs/adr/0033-images-publiees-par-la-ci.md)). `docs/DEPLOYMENT.md` is the guide of the server.
+The CI runs both on every pull request, and tests each changed component with the `latest` release of the other. `main.yml`
+(push to `main`, both images) and `release.yml` (git tag `webapp-vX.Y.Z` or `renderer-vX.Y.Z`, that image only) call `ci.yml`,
+then `publish.yml`, which tests the images before tagging them on GHCR
+([ADR-0033](docs/adr/0033-images-publiees-par-la-ci.md), [ADR-0034](docs/adr/0034-une-version-par-composant.md)). Only the
+latest webapp with the latest renderer is guaranteed: a breaking contract change accepts the old and the new, is released, then
+drops the old. Their logic is in `.github/scripts/`. `docs/DEPLOYMENT.md` is the guide of the server and of releases.
 
 The webapp image applies the migrations, then serves the API and the generated dashboard from `public/`
 (`config/static.ts`, and `app/exceptions/handler.ts` for the pages). In development that folder does not exist, and `/`

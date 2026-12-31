@@ -1,22 +1,25 @@
 name: Publish
 
-# Publishes the webapp and renderer images of the calling commit on GHCR, once
-# the caller has run the CI (ADR-0033):
-#   build       both images, pushed by digest: no tag points to them yet
-#   smoke-test  those digests, on native amd64 and arm64 runners
+# Publishes images of the calling commit on GHCR, once the caller has run the CI
+# (ADR-0033, ADR-0034): the webapp and the renderer for a commit of main, one of
+# them for a release.
+#   build       pushed by digest: no tag points to them yet
+#   smoke-test  both digests, on native amd64 and arm64 runners. A release is
+#               tested with the published image of the other component
 #   tag         sha-<short sha> and main, or X.Y.Z and its floating tags
-# The caller grants contents: read and packages: write.
+# The caller grants contents: read and packages: write. For a release, it also
+# keeps any other from running, from the choice of that image to the tags.
 on:
   workflow_call:
     inputs:
+      component:
+        description: Released component, webapp or renderer. Empty for a commit of main
+        type: string
+        default: ''
       version:
         description: Released version, X.Y.Z or X.Y.Z-pre. Empty for a commit of main
         type: string
         default: ''
-    outputs:
-      floating-tags:
-        description: Floating tags set on the images, space-separated
-        value: ${{ jobs.tag.outputs.floating-tags }}
 
 permissions: {}
 
@@ -35,8 +38,8 @@ jobs:
       revision: ${{ steps.version.outputs.revision }}
       # The tag that never moves: sha-<short sha>, or X.Y.Z.
       fixed-tag: ${{ steps.version.outputs.fixed-tag }}
-      webapp: ${{ steps.published.outputs.webapp || steps.webapp.outputs.digest }}
-      renderer: ${{ steps.published.outputs.renderer || steps.renderer.outputs.digest }}
+      webapp: ${{ steps.selected.outputs.webapp || steps.webapp.outputs.digest }}
+      renderer: ${{ steps.selected.outputs.renderer || steps.renderer.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,24 +71,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A fixed tag never changes. A run that failed between the two images
-      # leaves one of them tagged: that one is kept, the other is built.
-      - id: published
+      - id: selected
         name: Images already published
         env:
+          COMPONENT: ${{ inputs.component }}
           FIXED_TAG: ${{ steps.version.outputs.fixed-tag }}
           REVISION: ${{ steps.version.outputs.revision }}
-        run: |
-          webapp="$(.github/scripts/published_digest.sh "$WEBAPP:$FIXED_TAG" "$REVISION")"
-          renderer="$(.github/scripts/published_digest.sh "$RENDERER:$FIXED_TAG" "$REVISION")"
-          echo "webapp=$webapp" >> "$GITHUB_OUTPUT"
-          echo "renderer=$renderer" >> "$GITHUB_OUTPUT"
-          echo "$FIXED_TAG: webapp ${webapp:-to build}, renderer ${renderer:-to build}"
+        run: .github/scripts/select_images.sh "$FIXED_TAG" "$REVISION" "$COMPONENT" >> "$GITHUB_OUTPUT"
 
       # No QEMU: both Dockerfiles cross-build. No cache either: nothing written
       # by an earlier job can end up in a published image.
       - id: webapp
-        if: steps.published.outputs.webapp == ''
+        if: steps.selected.outputs.webapp == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: webapp
@@ -98,10 +95,11 @@ jobs:
           sbom: true
 
       - id: renderer
-        if: steps.published.outputs.renderer == ''
+        if: steps.selected.outputs.renderer == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: renderer
+          build-args: VERSION=${{ steps.version.outputs.fixed-tag }}
           platforms: linux/amd64,linux/arm64
           outputs: type=image,name=${{ env.RENDERER }},push-by-digest=true,name-canonical=true,push=true
           labels: |
@@ -139,7 +137,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The script takes a version: the tag it gets only exists on this runner.
+      # The script takes versions: the tag it gets only exists on this runner.
       - name: Pull the digests
         env:
           ARCH: ${{ matrix.arch }}
@@ -156,7 +154,7 @@ jobs:
             fi
           done
 
-      - run: docker/smoke_test.sh tested
+      - run: docker/smoke_test.sh tested tested
 
   tag:
     name: Tag the images
@@ -169,8 +167,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    outputs:
-      floating-tags: ${{ steps.floating.outputs.tags }}
     steps:
       # Every git tag and the current head of main, read now and not when the run
       # started: re-running an old job cannot move a floating tag back.
@@ -182,11 +178,12 @@ jobs:
       - id: floating
         name: Floating tags
         env:
+          COMPONENT: ${{ inputs.component }}
           VERSION: ${{ inputs.version }}
           REVISION: ${{ needs.build.outputs.revision }}
         run: |
           if [ -n "$VERSION" ]; then
-            tags="$(.github/scripts/floating_tags.sh "$VERSION")"
+            tags="$(.github/scripts/floating_tags.sh "$COMPONENT" "$VERSION")"
           elif [ "$(git rev-parse origin/main)" = "$REVISION" ]; then
             tags=main
           else
@@ -204,25 +201,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The fixed tag goes on both images before any floating one moves.
       - name: Set the tags on the tested digests
         env:
+          COMPONENT: ${{ inputs.component }}
           FIXED_TAG: ${{ needs.build.outputs.fixed-tag }}
           FLOATING_TAGS: ${{ steps.floating.outputs.tags }}
           REVISION: ${{ needs.build.outputs.revision }}
           WEBAPP_DIGEST: ${{ needs.build.outputs.webapp }}
           RENDERER_DIGEST: ${{ needs.build.outputs.renderer }}
         run: |
-          refs=("$WEBAPP@$WEBAPP_DIGEST" "$RENDERER@$RENDERER_DIGEST")
-          for ref in "${refs[@]}"; do
-            published="$(.github/scripts/published_digest.sh "${ref%@*}:$FIXED_TAG" "$REVISION")"
-            if [ -n "$published" ] && [ "$published" != "${ref#*@}" ]; then
-              echo "::error::${ref%@*}:$FIXED_TAG is already published as $published"
-              exit 1
-            fi
-          done
-          for tag in $FIXED_TAG $FLOATING_TAGS; do
-            for ref in "${refs[@]}"; do
-              docker buildx imagetools create --tag "${ref%@*}:$tag" "$ref"
-            done
-          done
+          read -ra floating <<< "$FLOATING_TAGS"
+          .github/scripts/tag_images.sh "$FIXED_TAG" "$REVISION" "${floating[@]}"

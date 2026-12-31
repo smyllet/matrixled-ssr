@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Runs compose.production.yml behind a throwaway Traefik and checks issue #109.
 #
-#   docker/smoke_test.sh            builds both images, then removes them
-#   docker/smoke_test.sh <version>  tests images already built or published
+#   docker/smoke_test.sh                                builds both images
+#   docker/smoke_test.sh <webapp version> <renderer version>
+#
+# A version is the tag of an image already built or published, or "build" for the
+# working copy. An image already on this machine is not pulled again, and those it
+# builds are removed on exit.
 #
 # Needs Docker and Node 24. Everything lives in a Compose project of its own,
 # removed on exit with its volumes. SMOKE_PORT changes the port of the proxy.
@@ -11,7 +15,21 @@ cd "$(dirname "$0")"
 
 export COMPOSE_PROJECT_NAME="matrixled-smoke-$$"
 export SMOKE_PORT="${SMOKE_PORT:-18443}"
-export MATRIXLED_VERSION="${1:-smoke-$$}"
+export WEBAPP_VERSION="${1:-build}"
+export RENDERER_VERSION="${2:-build}"
+if [ $# -ne 0 ] && [ $# -ne 2 ]; then
+  echo "usage: smoke_test.sh [<webapp version> <renderer version>]" >&2
+  exit 2
+fi
+to_build=()
+if [ "$WEBAPP_VERSION" = build ]; then
+  WEBAPP_VERSION="smoke-$$"
+  to_build+=(webapp)
+fi
+if [ "$RENDERER_VERSION" = build ]; then
+  RENDERER_VERSION="smoke-$$"
+  to_build+=(renderer)
+fi
 
 export MATRIXLED_DOMAIN=localhost
 export RENDERER_DOMAIN=renderer.localhost
@@ -22,8 +40,8 @@ DB_PASSWORD="$(openssl rand -hex 16)"
 PLATFORM_RENDERER_TOKEN="mxr_$(openssl rand -hex 6)_$(openssl rand -hex 32)"
 export APP_KEY DB_PASSWORD PLATFORM_RENDERER_TOKEN
 
-webapp_image="ghcr.io/smyllet/matrixled-ssr/webapp:$MATRIXLED_VERSION"
-renderer_image="ghcr.io/smyllet/matrixled-ssr/renderer:$MATRIXLED_VERSION"
+webapp_image="ghcr.io/smyllet/matrixled-ssr/webapp:$WEBAPP_VERSION"
+renderer_image="ghcr.io/smyllet/matrixled-ssr/renderer:$RENDERER_VERSION"
 work="$(mktemp -d)"
 
 compose() { docker compose -f compose.production.yml -f compose.smoke.yml "$@"; }
@@ -46,9 +64,9 @@ cleanup() {
   if [ "$status" -ne 0 ]; then compose logs --tail 40 >&2 || true; fi
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker network rm "$TRAEFIK_NETWORK" >/dev/null 2>&1 || true
-  if [ -n "${built:-}" ]; then
-    docker image rm "$webapp_image" "$renderer_image" >/dev/null 2>&1 || true
-  fi
+  for component in "${to_build[@]}"; do
+    docker image rm "ghcr.io/smyllet/matrixled-ssr/$component:smoke-$$" >/dev/null 2>&1 || true
+  done
   rm -rf "$work"
   exit "$status"
 }
@@ -82,13 +100,31 @@ start() {
   }
 }
 
-if [ $# -eq 0 ]; then
-  echo "Building the images"
-  built=yes
-  docker buildx build --quiet --load --tag "$webapp_image" ../webapp >/dev/null &
-  webapp_build=$!
-  docker buildx build --quiet --load --tag "$renderer_image" ../renderer >/dev/null
-  wait "$webapp_build"
+default_images="$(
+  unset WEBAPP_VERSION RENDERER_VERSION
+  MATRIXLED_VERSION=old compose config --images
+)"
+chosen_images="$(WEBAPP_VERSION=1.2.3 RENDERER_VERSION=4.5.6 compose config --images)"
+for image in webapp:latest renderer:latest; do
+  grep -qx "ghcr.io/smyllet/matrixled-ssr/$image" <<<"$default_images" || failed "123-5: $image is not the default"
+done
+for image in webapp:1.2.3 renderer:4.5.6; do
+  grep -qx "ghcr.io/smyllet/matrixled-ssr/$image" <<<"$chosen_images" || failed "123-5: $image is not used"
+done
+passed "123-5: each image has its own version, latest by default"
+
+if [ ${#to_build[@]} -gt 0 ]; then
+  echo "Building: ${to_build[*]}"
+  builds=()
+  for component in "${to_build[@]}"; do
+    # As the CI does. The value is constant, to keep the layers cached.
+    options=(--label org.opencontainers.image.version=smoke)
+    if [ "$component" = renderer ]; then options+=(--build-arg VERSION=smoke); fi
+    docker buildx build --quiet --load --tag "ghcr.io/smyllet/matrixled-ssr/$component:smoke-$$" \
+      "${options[@]}" "../$component" >/dev/null &
+    builds+=($!)
+  done
+  for build in "${builds[@]}"; do wait "$build"; done
 fi
 
 echo "Images"
@@ -140,6 +176,10 @@ wait_for /health/live
 client origin
 wait_for_renderer
 client device
+# The CI and this script label an image with its version. Any other local build has no label.
+renderer_version="$(docker image inspect \
+  --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$renderer_image")"
+client renderer-version "${renderer_version:-dev}"
 
 for service in matrixled-webapp matrixled-renderer matrixled-postgres; do
   container="$(compose ps -q "$service")"
