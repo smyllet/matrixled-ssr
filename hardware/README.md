@@ -81,6 +81,13 @@ pièce est centrée. D'où deux impressions :
    (100,3 % pour un retrait de 0,3 %) et recommencer.
 2. **`front.3mf`**, la façade, avec la même échelle et le même filament noir.
 
+La bande a été imprimée et essayée : l'alignement est bon.
+
+Cette façade sert à valider le rendu sur toute la dalle : elle s'emboîte, mais rien ne la retient. Dans le boîtier, ses
+côtés dépasseront l'arrière de la dalle et se clipseront sur le fond, lui-même vissé aux inserts de la dalle. La partie
+souple des clips sera sur le fond, en PETG, moins cassant que le PLA. Il faut d'abord mesurer la dalle : dimensions
+réelles, position et filetage des inserts, hauteur de ce qui dépasse à l'arrière.
+
 ## Imprimer
 
 1. Ouvrir le fichier. Chaque échantillon, comme la façade, est un objet de deux pièces : donner le filament **clair** à
