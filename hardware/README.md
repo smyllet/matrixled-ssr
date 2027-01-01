@@ -18,14 +18,14 @@ uv run front.py      # la façade complète et sa bande de contrôle
 ```
 
 `build/` reçoit `coupons-1.3mf` à `coupons-3.3mf`, trois séries de quatre échantillons à imprimer, et un fichier STEP par
-échantillon, à ouvrir dans un logiciel de CAO ; `front.py` y ajoute `strip.3mf` et `front.3mf`. Ce dossier est ignoré par git.
+échantillon, à ouvrir dans un logiciel de CAO ; `front.py` y ajoute `strip.3mf` et `front.3mf`. Ce dossier est
+ignoré par git.
 
 ## Les échantillons
 
 Chacun couvre 15 × 15 pixels, dans un coin de la dalle : les quatre d'une série tiennent dessus en même temps. Une
 couche claire diffuse la lumière, une grille noire sépare les pixels, et les deux sont imprimées ensemble : il ne reste
-aucun jour entre elles. Les encoches sur le côté, par groupes de cinq, donnent le
-numéro.
+aucun jour entre elles. Les encoches sur le côté, par groupes de cinq, donnent le numéro.
 
 **Série 1**, parois de 0,5 mm :
 
