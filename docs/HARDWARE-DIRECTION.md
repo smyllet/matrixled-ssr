@@ -77,8 +77,23 @@ Cible à long terme, sauf mention contraire.
 11. **Coupure** : l'image reste quelques secondes, puis le code d'erreur la remplace.
 12. **Matériel et firmware libres** : le chemin recommandé est le firmware du projet, flashé et configuré par l'app, mais il
     n'est pas obligatoire. Un firmware ou un montage personnel est accepté s'il respecte un contrat documenté.
+    Le firmware du projet accepte aussi un brochage personnalisé sur ESP32-S3, sans écrire de code.
+13. **Dessin des erreurs** : la couleur donne la famille (WiFi, plateforme, renderer, carte), le nombre de pixels donne
+    l'erreur précise.
+14. **Poses** : mural, et pied de bureau, si possible à inclinaison réglable. Un objet façon Pixel Bar est un modèle à part,
+    possible plus tard.
+
+### Alimentation (piste, à confirmer)
+
+Petite dalle : l'USB-C de la carte suffit. Au-delà : un module USB-C Power Delivery qui négocie une tension plus haute, suivi
+d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et baisse la luminosité en conséquence.
+
+- Le HUSB238 (module Adafruit 5807, adresse 0x08) et l'AP33772S se lisent en I2C.
+- Aucun module tout-en-un avec négociation, sortie 5 V à 6 A ou plus et lecture I2C n'a été trouvé : il faut deux modules.
+- Calcul avec 90 % de rendement supposé : 6 A à 5 V demandent 33 W au chargeur ; un chargeur de 20 W donne environ 3,6 A.
+- À vérifier : comportement avec un chargeur qui n'offre que 5 V, courant continu réel et chauffe du convertisseur, alimentation
+  de la carte sans conflit quand son propre port USB est branché pour le flash.
 
 ## Questions ouvertes
 
-Dessin des codes d'erreur, contenu du contrat pour un firmware personnel, alimentation, formes et supports, usage du son, mises à
-jour, puis contenu de la première version.
+Contenu du contrat pour un firmware personnel, alimentation, câblage des commandes, usage du son, luminosité, mises à jour, puis contenu de la première version.
