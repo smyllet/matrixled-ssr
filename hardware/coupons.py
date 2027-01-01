@@ -100,7 +100,8 @@ def build(coupon):
     grid = grid.union(box(low, low, back, high, -CLEARANCE, top))
 
     for i in range(coupon.number):
-        x = 6 + 4 * i
+        x = 4 + 2.5 * i + 1.5 * (i // 5)  # in groups of five, easier to count
+        assert x + 1.5 < high, "the notches do not fit on the side"
         notch = box(x, low - 1, 0, x + 1.5, low + 0.8, top)
         diffuser = diffuser.cut(notch)
         grid = grid.cut(notch)

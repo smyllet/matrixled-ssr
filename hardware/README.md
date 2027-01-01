@@ -22,7 +22,8 @@ uv run coupons.py
 
 Chacun couvre 15 × 15 pixels, dans un coin de la dalle : les quatre d'une série tiennent dessus en même temps. Une
 couche claire diffuse la lumière, une grille noire sépare les pixels, et les deux sont imprimées ensemble : il ne reste
-aucun jour entre elles. Les encoches sur le côté donnent le numéro.
+aucun jour entre elles. Les encoches sur le côté, par groupes de cinq, donnent le
+numéro.
 
 **Série 1**, parois de 0,5 mm :
 
