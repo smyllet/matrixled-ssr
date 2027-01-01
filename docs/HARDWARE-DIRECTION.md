@@ -33,11 +33,39 @@ fond vissé.
 **Limite des WS2812B (calculée)** : une LED prend 30 µs sur le fil de données. 16×16 tient 130 images par seconde, 80×16 sur
 un seul fil 26, et 64×32 16. Il faut plusieurs fils en parallèle au-delà.
 
+## Faits vérifiés
+
+- **Broches libres de la MatrixPortal S3** : A0 (12), A1 (3), A2 (9), A3 (10), A4 (11), TX (18), RX (8), plus l'I2C du
+  connecteur STEMMA QT. Un encodeur cliquable branché directement en prend 3 ; une version I2C n'en prend aucune
+  ([brochage](https://learn.adafruit.com/adafruit-matrixportal-s3/pinouts)). Les deux boutons de la carte sont sur 6 et 7.
+- **Protomatter reçoit largeur, pins, profondeur et empilement à l'exécution** : un même binaire peut servir plusieurs
+  tailles. Son tampon reste en RAM interne, et il gère peu de dalles exotiques
+  ([source](https://github.com/adafruit/Adafruit_Protomatter)).
+- **ESP32-HUB75-MatrixPanel-DMA** gère plus de dalles et de puces, mais
+  [déconseille la MatrixPortal S3 avec le WiFi](https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA). D'autres
+  cartes peuvent donc demander un second pilote.
+- **Rafraîchissement** : 157 Hz mesurés en 64×32 à 5 bits. Estimé, non mesuré : moitié en 128×32 ou 64×64, quart (environ
+  40 Hz) en 128×64, ce qui scintillerait.
+- **Autres cartes ESP32-S3 pour HUB75** : Waveshare ESP32-S3-RGB-Matrix, Seengreat, Huidu HD-WF2, Apollo M-1. Trinity et
+  Tidbyt ont un ESP32 d'origine, la HD-WF1 un ESP32-S2.
+- **Projets comparables** : WLED, Tronbyt et Pixelix publient un binaire par carte ; WLED règle la taille à l'exécution ;
+  Pixelix et Tronbyt s'installent depuis un navigateur.
+- **Dalles** : 64×32 de 160 × 80 mm (pas 2,5) à 256 × 128 mm (pas 4) ; 64×64 de 160 à 192 mm de côté. De 2,5 à 4 A
+  annoncés chacune à 5 V ([tableau](https://www.waveshare.com/rgb-matrix-p4-80x40.htm)).
+
 ## Décisions
 
-Aucune pour l'instant.
+Cible à long terme, sauf mention contraire.
+
+1. **Public** : des makers. Ils impriment, achètent les composants et suivent un guide, sans coder ni installer PlatformIO.
+2. **LED** : HUB75 d'abord. Le firmware est découpé pour accueillir un autre pilote, écrit seulement quand une matrice
+   WS2812B sera disponible pour l'essayer.
+3. **Plusieurs dalles** : elles forment une seule surface, donc un device et une scène. Pas de zones indépendantes.
+4. **Commandes physiques** : encodeur cliquable et boutons poussoirs. Le device envoie l'événement brut, le serveur décide.
+   Le potentiomètre est écarté : sa position absolue contredit une valeur changée ailleurs. Les gestes par l'accéléromètre
+   ne sont pas retenus.
 
 ## Questions ouvertes
 
-Public visé, technologies de LED, formes de l'objet, interactions, capteurs et son, plusieurs dalles, alimentation, méthode de
-configuration, mises à jour.
+Cartes et tailles, répartition de la configuration, capteurs et son, alimentation, formes et supports, effet des commandes,
+comportement sans serveur, mises à jour, puis contenu de la première version.
