@@ -10,6 +10,8 @@ diffuser, the LEDs show through the cells, and so does any shrinkage of the prin
     uv run front.py    # writes build/
 """
 
+from dataclasses import replace
+
 import cadquery as cq
 
 from coupons import LED, LIP_DEPTH, OUT, PITCH, SERIES, write_3mf
@@ -17,7 +19,9 @@ from coupons import LED, LIP_DEPTH, OUT, PITCH, SERIES, write_3mf
 COLUMNS, ROWS = 64, 32
 STRIP_ROWS = 2
 
-CHOSEN = next(c for c in SERIES[3] if c.number == 12)
+# Thicker than the coupon: at 0.42 mm, exactly the line width of Bambu Studio, its classic wall
+# generator drops whole rows of light walls to rounding errors.
+CHOSEN = replace(next(c for c in SERIES[3] if c.number == 12), wall=0.45)
 CLEARANCE = 0.4  # around the panel: a print 0.3 % too small must still slide over 192 mm
 RIM = 1.8  # thickness of the black rim; with the clearance, a border of about 2 mm
 

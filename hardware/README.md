@@ -72,7 +72,7 @@ Les 11 et 12 de la première impression n'ont que dix encoches, faute de place. 
 `front.py` étend l'échantillon 12 aux 64 × 32 pixels et l'entoure d'un bord noir d'environ 2 mm, qui descend de 4 mm sur
 les côtés de la dalle. Le jeu est de 0,4 mm tout autour, pour qu'une pièce rétrécie de 0,3 % entre encore.
 
-Entre une paroi et une LED, il n'y a que 0,24 mm. Sur 192 mm, un tel retrait décale déjà les bords de 0,3 mm quand la
+Entre une paroi et une LED, il n'y a que 0,22 mm. Sur 192 mm, un tel retrait décale déjà les bords de 0,3 mm quand la
 pièce est centrée. D'où deux impressions :
 
 1. **`strip.3mf`**, la bande de contrôle : deux rangées de la grille, tout en noir, sans couche claire. La poser sur un
@@ -82,6 +82,12 @@ pièce est centrée. D'où deux impressions :
 2. **`front.3mf`**, la façade, avec la même échelle et le même filament noir.
 
 La bande a été imprimée et essayée : l'alignement est bon.
+
+La première façade aussi : le rendu est bon, mais des rangées entières de la grille ne se voyaient pas de face. Ses parois
+faisaient 0,42 mm, exactement la largeur de ligne de Bambu Studio. Son générateur de parois **classique**, celui par
+défaut, sautait alors celles que les arrondis rendaient à peine trop fines, dans les trois couches claires seulement. Le
+noir, au-dessus, était imprimé dans le vide : de dos, rien ne manquait. Les parois font maintenant 0,45 mm, et Bambu Studio
+les trace toutes, en classique comme en Arachne.
 
 Cette façade sert à valider le rendu sur toute la dalle : elle s'emboîte, mais rien ne la retient. Dans le boîtier, ses
 côtés dépasseront l'arrière de la dalle et se clipseront sur le fond, lui-même vissé aux inserts de la dalle. La partie
@@ -93,9 +99,10 @@ réelles, position et filetage des inserts, hauteur de ce qui dépasse à l'arri
 1. Ouvrir le fichier. Chaque échantillon, comme la façade, est un objet de deux pièces : donner le filament **clair** à
    `diffuser white` ou `diffuser gray` et le **noir** à `grid`. Les deux doivent être de la même matière : le PETG se
    décolle du PLA.
-2. Buse de 0,4, couches de **0,2 mm, première couche comprise**, générateur de parois **Arachne**, sans support.
+2. Buse de 0,4, couches de **0,2 mm, première couche comprise**, générateur de parois **Arachne**, sans support. Pour la façade,
+   Bambu Studio annonce alors environ 1 h au lieu de 3.
 3. Garder l'orientation du fichier : la face visible est contre le plateau et en prend la texture.
-4. Dans l'aperçu, vérifier que les parois de la grille apparaissent toutes, en une ligne, et que la première couche est
+4. Dans l'aperçu, vérifier que les parois apparaissent toutes, **dans les couches claires 2 à 4 aussi**, et que la première couche est
    entièrement claire, sauf le bord de la façade complète, noir dès le plateau. Du noir ailleurs sur la première couche veut dire que le logiciel a séparé les deux pièces et posé la
    grille sur le plateau, comme le fait PrusaSlicer.
 
