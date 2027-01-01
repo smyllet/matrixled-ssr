@@ -147,18 +147,19 @@ def mesh_xml(number, shape, colour, offset):
 
 
 def write_3mf(path, parts):
-    """One object per coupon, made of two parts, so that each part takes its filament."""
+    """One object per part, made of a diffuser, if any, and a grid, so that each takes its filament.
+
+    A part is (name, tint, diffuser or None, grid, offset on the plate).
+    """
     objects, items = [], []
-    for i, (coupon, diffuser, grid) in enumerate(parts):
-        step = SIZE + SPACING
-        offset = (40 + step * (i % 2), 40 + step * (i // 2))
+    for i, (name, tint, diffuser, grid, offset) in enumerate(parts):
         first = 10 * (i + 1)
-        objects.append(mesh_xml(first, diffuser, coupon.tint, offset))
-        objects.append(mesh_xml(first + 1, grid, "black", offset))
-        name = f"{coupon.number} - grid {coupon.grid} - diffuser {coupon.diffuser} - collar {coupon.collar}"
+        meshes = [(diffuser, tint), (grid, "black")] if diffuser else [(grid, "black")]
+        for j, (shape, colour) in enumerate(meshes):
+            objects.append(mesh_xml(first + j, shape, colour, offset))
+        components = "".join(f'<component objectid="{first + j}"/>' for j in range(len(meshes)))
         objects.append(
-            f'<object id="{first + 2}" name="{name}" type="model"><components>'
-            f'<component objectid="{first}"/><component objectid="{first + 1}"/></components></object>'
+            f'<object id="{first + 2}" name="{name}" type="model"><components>{components}</components></object>'
         )
         items.append(f'<item objectid="{first + 2}"/>')
 
@@ -194,10 +195,12 @@ def main():
     OUT.mkdir(exist_ok=True)
     for series, coupons in SERIES.items():
         parts = []
-        for coupon in coupons:
+        for i, coupon in enumerate(coupons):
             diffuser, grid = build(coupon)
             check(coupon, diffuser, grid)
-            parts.append((coupon, diffuser, grid))
+            name = f"{coupon.number} - grid {coupon.grid} - diffuser {coupon.diffuser} - collar {coupon.collar}"
+            step = SIZE + SPACING
+            parts.append((name, coupon.tint, diffuser, grid, (40 + step * (i % 2), 40 + step * (i // 2))))
 
             assembly = cq.Assembly(name=f"coupon-{coupon.number}")
             assembly.add(diffuser, name="diffuser", color=cq.Color(coupon.tint))

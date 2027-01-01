@@ -1,7 +1,8 @@
 # Boîtier
 
 Les pièces à imprimer pour la dalle, écrites en code pour rester versionnées et modifiables. Le boîtier n'existe pas
-encore : ce dossier ne contient que les **échantillons de façade**, qui servent à choisir le rendu des pixels.
+encore : ce dossier contient les **échantillons de façade**, qui ont servi à choisir le rendu des pixels, et la **façade
+complète** qui en découle.
 
 Matériel visé : dalle Waveshare P3-6432-2121-16S-D1.0 (192 × 96 × 14,5 mm, une LED tous les 3 mm) et Adafruit
 MatrixPortal S3. Imprimante de référence : Bambu Lab A1 avec AMS, buse de 0,4 mm.
@@ -12,11 +13,12 @@ Demande [uv](https://docs.astral.sh/uv/), qui installe CadQuery tout seul :
 
 ```bash
 cd hardware
-uv run coupons.py
+uv run coupons.py    # les échantillons
+uv run front.py      # la façade complète et sa bande de contrôle
 ```
 
 `build/` reçoit `coupons-1.3mf` à `coupons-3.3mf`, trois séries de quatre échantillons à imprimer, et un fichier STEP par
-échantillon, à ouvrir dans un logiciel de CAO. Ce dossier est ignoré par git.
+échantillon, à ouvrir dans un logiciel de CAO ; `front.py` y ajoute `strip.3mf` et `front.3mf`. Ce dossier est ignoré par git.
 
 ## Les échantillons
 
@@ -60,15 +62,34 @@ mélangent.
 | 11 | 0,4 mm | 0,6 mm | gris |
 | 12 | 0,2 mm | 0,6 mm | gris |
 
+Le **12** est retenu : le point de la LED ne se voit plus, chaque pixel est un carré uniforme, avec un aspect dessiné.
+
+Les 11 et 12 de la première impression n'ont que dix encoches, faute de place. Le 12 est le gris le moins haut :
+7,2 mm au lieu de 7,4.
+
+## La façade complète
+
+`front.py` étend l'échantillon 12 aux 64 × 32 pixels et l'entoure d'un bord noir d'environ 2 mm, qui descend de 4 mm sur
+les côtés de la dalle. Le jeu est de 0,4 mm tout autour, pour qu'une pièce rétrécie de 0,3 % entre encore.
+
+Entre une paroi et une LED, il n'y a que 0,24 mm. Sur 192 mm, un tel retrait décale déjà les bords de 0,3 mm quand la
+pièce est centrée. D'où deux impressions :
+
+1. **`strip.3mf`**, la bande de contrôle : deux rangées de la grille, tout en noir, sans couche claire. La poser sur un
+   long bord de la dalle et regarder les LED au travers, aux deux bouts et au milieu. Elles doivent être centrées dans
+   leurs cellules. Si elles se décalent vers les bouts, corriger l'échelle en X et en Y dans le logiciel d'impression
+   (100,3 % pour un retrait de 0,3 %) et recommencer.
+2. **`front.3mf`**, la façade, avec la même échelle et le même filament noir.
+
 ## Imprimer
 
-1. Ouvrir le fichier de la série. Il contient quatre objets de deux pièces chacun : donner le filament **clair** à
+1. Ouvrir le fichier. Chaque échantillon, comme la façade, est un objet de deux pièces : donner le filament **clair** à
    `diffuser white` ou `diffuser gray` et le **noir** à `grid`. Les deux doivent être de la même matière : le PETG se
    décolle du PLA.
 2. Buse de 0,4, couches de **0,2 mm, première couche comprise**, générateur de parois **Arachne**, sans support.
 3. Garder l'orientation du fichier : la face visible est contre le plateau et en prend la texture.
 4. Dans l'aperçu, vérifier que les parois de la grille apparaissent toutes, en une ligne, et que la première couche est
-   entièrement claire. Du noir sur la première couche veut dire que le logiciel a séparé les deux pièces et posé la
+   entièrement claire, sauf le bord de la façade complète, noir dès le plateau. Du noir ailleurs sur la première couche veut dire que le logiciel a séparé les deux pièces et posé la
    grille sur le plateau, comme le fait PrusaSlicer.
 
 ### Affiner
