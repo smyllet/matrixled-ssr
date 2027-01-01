@@ -82,8 +82,14 @@ Cible à long terme, sauf mention contraire.
     l'erreur précise.
 14. **Poses** : mural, et pied de bureau, si possible à inclinaison réglable. Un objet façon Pixel Bar est un modèle à part,
     possible plus tard.
+15. **Câblage des commandes** : modules I2C enfichables conseillés par le guide, câblage direct accepté. Le firmware gère les deux.
+16. **Son** : des sons courts, gardés en mémoire par la carte et joués à la demande du serveur. Pas d'audio diffusé. La
+    cohabitation de l'ampli avec l'affichage HUB75 reste à vérifier.
+17. **Luminosité automatique** : la carte ajuste seule, entre un minimum et un maximum réglés dans le dashboard, et remonte sa
+    mesure. La limite de courant l'emporte toujours.
+18. **Alimentation** : deux variantes, décrites ci-dessous. La seconde n'est conseillée qu'après un essai au banc.
 
-### Alimentation (piste, à confirmer)
+### Alimentation
 
 Petite dalle : l'USB-C de la carte suffit. Au-delà : un module USB-C Power Delivery qui négocie une tension plus haute, suivi
 d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et baisse la luminosité en conséquence.
@@ -96,4 +102,5 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 
 ## Questions ouvertes
 
-Contenu du contrat pour un firmware personnel, alimentation, câblage des commandes, usage du son, luminosité, mises à jour, puis contenu de la première version.
+Installation, mises à jour, commandes hors ligne, boîtier, contenu du contrat pour un firmware personnel, puis contenu de la
+première version.
