@@ -64,8 +64,21 @@ Cible à long terme, sauf mention contraire.
 4. **Commandes physiques** : encodeur cliquable et boutons poussoirs. Le device envoie l'événement brut, le serveur décide.
    Le potentiomètre est écarté : sa position absolue contredit une valeur changée ailleurs. Les gestes par l'accéléromètre
    ne sont pas retenus.
+5. **Effet des commandes** : réglé par appareil, avec des effets par défaut. Une scène pourra plus tard les remplacer.
+6. **Configuration** : carte, dalle et limites se déclarent une seule fois, dans le dashboard. L'installation par USB en écrit
+   une copie dans la carte, avec le WiFi et le token. Cette copie sert avant toute connexion, puis suit les changements du
+   dashboard par le réseau.
+7. **Cartes** : une liste courte d'ESP32-S3, la MatrixPortal S3 et une ou deux autres. Une carte n'est annoncée compatible
+   qu'après un essai réel.
+8. **Surface** : jusqu'à 64×64 et 128×32. Le 128×64 attend une mesure ou une autre carte.
+9. **Composants optionnels à prévoir** : capteur de luminosité et son. Température et présence ne sont pas retenues.
+10. **Erreurs** : des pixels de couleur dessinés par la carte, sans texte, pour tenir même sur 8×8. C'est une exception à la
+    règle « aucune logique d'affichage dans le device », à consigner dans un ADR.
+11. **Coupure** : l'image reste quelques secondes, puis le code d'erreur la remplace.
+12. **Matériel et firmware libres** : le chemin recommandé est le firmware du projet, flashé et configuré par l'app, mais il
+    n'est pas obligatoire. Un firmware ou un montage personnel est accepté s'il respecte un contrat documenté.
 
 ## Questions ouvertes
 
-Cartes et tailles, répartition de la configuration, capteurs et son, alimentation, formes et supports, effet des commandes,
-comportement sans serveur, mises à jour, puis contenu de la première version.
+Dessin des codes d'erreur, contenu du contrat pour un firmware personnel, alimentation, formes et supports, usage du son, mises à
+jour, puis contenu de la première version.
