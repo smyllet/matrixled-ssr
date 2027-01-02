@@ -81,8 +81,8 @@ Cible à long terme, sauf mention contraire.
 12. **Matériel et firmware libres** : le chemin recommandé est le firmware du projet, flashé et configuré par l'app, mais il
     n'est pas obligatoire. Un firmware ou un montage personnel est accepté s'il respecte un contrat documenté.
     Le firmware du projet accepte aussi un brochage personnalisé sur ESP32-S3, sans écrire de code.
-13. **Dessin des erreurs** : la couleur donne la famille (WiFi, plateforme, renderer, carte), le nombre de pixels donne
-    l'erreur précise.
+13. **Dessin des erreurs** : la couleur et la position donnent la famille (WiFi, plateforme, renderer, carte), le nombre de
+    pixels donne l'erreur précise.
 14. **Poses** : mural, et pied de bureau, si possible à inclinaison réglable. Un objet façon Pixel Bar est un modèle à part,
     possible plus tard.
 15. **Câblage des commandes** : modules I2C enfichables conseillés par le guide, câblage direct accepté. Le firmware gère les deux.
@@ -108,7 +108,8 @@ Cible à long terme, sauf mention contraire.
     le réseau la rendrait mauvaise.
 25. **Orientation** : réglée dans le dashboard, pour sortir le câble du bon côté. Pas de détection automatique.
 26. **Simulateur** : il doit permettre de tout essayer sans matériel, donc aussi l'encodeur et les boutons.
-27. **Mire de test** : retenue, pour vérifier câblage, couleurs et enchaînement des dalles après le montage.
+27. **Mire de test** : retenue, pour vérifier câblage, couleurs et enchaînement des dalles après le montage. C'est un état
+    temporaire : l'appareil retrouve sa scène quand on la quitte.
 28. **Mode nuit** : possible plus tard, décidé par le serveur.
 29. **Première version** : pour le matériel de l'auteur (MatrixPortal S3, une dalle 64×32), fiable au quotidien et en boîtier.
     Les choix durables sont faits pour les makers, dont le parcours d'installation vient ensuite.

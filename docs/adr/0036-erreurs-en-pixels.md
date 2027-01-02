@@ -9,8 +9,9 @@ peut afficher pourquoi. Le pixel de statut de la carte le dit déjà, mais il di
 
 ## Décision
 
-**Sans renderer, la carte dessine un code d'erreur sur la dalle.** La couleur donne la famille (WiFi, plateforme, renderer,
-carte), le nombre de pixels donne l'erreur. Il tient sur 8×8 et ne dépend pas de la taille de la dalle.
+**Sans renderer, la carte dessine un code d'erreur sur la dalle.** La couleur et la position donnent la famille (WiFi,
+plateforme, renderer, carte), le nombre de pixels donne l'erreur. Deux codes ne diffèrent jamais par leur seule couleur. Un code
+tient sur 8×8 et ne dépend pas de la taille de la dalle.
 
 **Après une coupure, la dernière image reste quelques secondes**, puis le code la remplace. Une coupure brève ne se voit pas.
 
@@ -25,6 +26,9 @@ tiennent pas sur une petite dalle.
 **La couleur seule.** Plus visible de loin. Mais des couleurs se confondent, pour un œil daltonien comme sur une dalle aux
 canaux mal réglés.
 
+**Un nombre unique pour chaque erreur, toutes familles confondues.** Il se lit dans tous les sens. Mais il faudrait compter
+jusqu'à une dizaine de pixels.
+
 **Garder la dernière image sans limite.** Rien à écrire. Mais une horloge figée donne une heure fausse, sans que rien ne le
 signale.
 
@@ -37,6 +41,8 @@ signale.
 - **Un appel réseau bloquant retarde le code.** La négociation TLS avec un renderer muet peut durer 120 s, pendant lesquelles
   l'image reste figée ([HARDWARE.md](../HARDWARE.md#tls)). Cette limite disparaît quand ces appels quittent la boucle
   principale ([#132](https://github.com/smyllet/matrixled-ssr/issues/132)).
-- Le tableau des codes, la durée exacte, et ce que montrent un démarrage normal et un refus de la plateforme ou du renderer
+- La carte ne connaît pas son orientation : sur un device posé à l'envers, les positions s'inversent. Le dessin doit porter un
+  repère qui dit où est le haut.
+- Le tableau des codes, le repère, la durée exacte, et ce que montrent un démarrage normal et un refus de la plateforme ou du renderer
   restent à spécifier avec l'implémentation.
 - Une dalle qui n'est pas pilotée correctement n'affiche pas son code : le journal série reste nécessaire.
