@@ -123,7 +123,8 @@ ces bornes, et recommande de ne pas s'en servir du tout quand la dalle a son ali
 ### Précautions
 
 - Ne jamais alimenter une dalle depuis le port USB d'un ordinateur : la limite est de 500 mA à 1 A selon le port,
-  très en dessous du besoin.
+  très en dessous du besoin. Le firmware gardera la dalle noire dans ce cas, sans dispenser de la débrancher
+  ([ADR-0035](adr/0035-dalle-noire-sur-un-ordinateur.md), pas encore implémenté).
 - Utiliser des conducteurs de section suffisante — AWG 18 ou plus gros au-delà de 5 A.
 - Alimenter la dalle et la carte depuis la même masse.
 

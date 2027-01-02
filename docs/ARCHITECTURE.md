@@ -56,7 +56,7 @@
 | **AdonisJS** | Plan de contrôle : authentification, registre, persistance, assignation | N'est jamais dans le chemin de rendu |
 | **PostgreSQL** | Source de vérité unique | N'est lu que par Adonis |
 | **Renderer** | Plan de données : calcule les frames, tient les connexions device | N'accède jamais à la base |
-| **Device** | Reçoit, décode, écrit sur la dalle | Aucune logique d'affichage |
+| **Device** | Reçoit, décode, écrit sur la dalle | Aucune logique d'affichage, sauf ses codes d'erreur sans renderer ([ADR-0036](adr/0036-erreurs-en-pixels.md)) |
 
 La séparation **plan de contrôle / plan de données** est la clé de lecture de toute l'architecture. Le plan de
 contrôle est peu fréquent, typé lâchement, tolérant à la latence. Le plan de données est à cadence fixe, binaire,
