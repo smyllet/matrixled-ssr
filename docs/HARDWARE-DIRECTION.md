@@ -96,6 +96,17 @@ Cible à long terme, sauf mention contraire.
     reconfiguration.
 22. **Boîtier** : scripts paramétriques (dalle, carte) et fichiers prêts à imprimer pour les seules combinaisons essayées.
     Façade échangeable, dos commun aux poses murale et pied.
+23. **Contrat d'un firmware personnel** : obligatoires, le protocole (connexion, authentification, trames), la luminosité et la
+    cadence demandées, une reconnexion espacée et un token jamais affiché. Recommandés : codes d'erreur et état périodique.
+    Optionnels : commandes, son, capteur, mises à jour. L'appareil annonce ses capacités, le dashboard masque le reste.
+24. **Principe** : le moins de logique possible dans la carte. Une fonction n'y va que si elle doit marcher sans serveur ou si
+    le réseau la rendrait mauvaise.
+25. **Orientation** : réglée dans le dashboard, pour sortir le câble du bon côté. Pas de détection automatique.
+26. **Simulateur** : il doit permettre de tout essayer sans matériel, donc aussi l'encodeur et les boutons.
+27. **Mire de test** : retenue, pour vérifier câblage, couleurs et enchaînement des dalles après le montage.
+28. **Mode nuit** : possible plus tard, décidé par le serveur.
+29. **Première version** : pour le matériel de l'auteur (MatrixPortal S3, une dalle 64×32), fiable au quotidien et en boîtier.
+    Les choix durables sont faits pour les makers, dont le parcours d'installation vient ensuite.
 
 ### Alimentation
 
@@ -110,4 +121,4 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 
 ## Questions ouvertes
 
-Contenu du contrat pour un firmware personnel, puis contenu de la première version.
+Contenu exact de la première version.
