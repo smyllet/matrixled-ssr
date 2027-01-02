@@ -87,7 +87,8 @@ Cible à long terme, sauf mention contraire.
     cohabitation de l'ampli avec l'affichage HUB75 reste à vérifier.
 17. **Luminosité automatique** : la carte ajuste seule, entre un minimum et un maximum réglés dans le dashboard, et remonte sa
     mesure. La limite de courant l'emporte toujours.
-18. **Alimentation** : deux variantes, décrites ci-dessous. La seconde n'est conseillée qu'après un essai au banc.
+18. **Alimentation** : deux variantes, décrites ci-dessous. La prise USB-C dédiée devient le montage conseillé si l'essai au
+    banc réussit ; la carte peut toujours alimenter une petite dalle.
 19. **Installation** : par USB depuis le dashboard, qui flashe le firmware puis écrit la configuration. Un point d'accès WiFi
     sur la carte viendra plus tard, pour changer de réseau depuis un téléphone. Reprend #111.
 20. **Mises à jour** : par WiFi, lancées d'un clic dans le dashboard, avec signature vérifiée et retour à la version
@@ -131,17 +132,24 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 - Reconnexion fiable ([#39](https://github.com/smyllet/matrixled-ssr/issues/39)) et état de l'appareil remonté
   ([#42](https://github.com/smyllet/matrixled-ssr/issues/42)).
 - Limite de courant ([#121](https://github.com/smyllet/matrixled-ssr/issues/121)), sur l'USB-C de la carte.
-- Codes d'erreur en pixels, après quelques secondes d'image figée.
-- Dalle noire quand la carte est branchée à un ordinateur, et mesure du courant qu'elle tire alors.
+- Codes d'erreur en pixels, après quelques secondes d'image figée
+  ([#128](https://github.com/smyllet/matrixled-ssr/issues/128)).
+- Dalle noire quand la carte est branchée à un ordinateur, et mesure du courant qu'elle tire alors
+  ([#127](https://github.com/smyllet/matrixled-ssr/issues/127)).
 - Affichage mesuré pendant une rafale réseau, pour décider de la suite de
   [#41](https://github.com/smyllet/matrixled-ssr/issues/41).
 - Cause des blocages de la dalle trouvée et corrigée.
-- Mire de test, fournie par le serveur comme une scène.
-- Orientation 0 ou 180°, appliquée par le serveur et réglée dans le dashboard.
-- Boîtier de la 64×32 : façade échangeable, dos vissé facile à rouvrir et prêt à recevoir une autre pose, pied à inclinaison fixe.
+- Mire de test, fournie par le serveur
+  ([#130](https://github.com/smyllet/matrixled-ssr/issues/130)).
+- Orientation 0 ou 180°, appliquée par le serveur et réglée dans le dashboard
+  ([#129](https://github.com/smyllet/matrixled-ssr/issues/129)).
+- Boîtier de la 64×32 : façade échangeable, dos vissé facile à rouvrir et prêt à recevoir une autre pose, pied à inclinaison fixe
+  ([#131](https://github.com/smyllet/matrixled-ssr/issues/131)).
 - Réglages toujours compilés dans le firmware.
 
-**Version suivante** : configuration et flash par USB (#111), commandes physiques et leur équivalent dans le simulateur.
+**Version suivante** : configuration et flash par USB (#111), commandes physiques et leur
+équivalent dans le simulateur ([#132](https://github.com/smyllet/matrixled-ssr/issues/132)),
+prise USB-C dédiée avec négociation de puissance ([#133](https://github.com/smyllet/matrixled-ssr/issues/133)).
 
-**Plus tard** : mises à jour par WiFi (#118), plusieurs dalles, autres cartes, brochage personnalisé, négociation USB-C, son,
+**Plus tard** : mises à jour par WiFi (#118), plusieurs dalles, autres cartes, brochage personnalisé, son,
 capteur de luminosité, portrait, pose murale, pied réglable, mode nuit, point d'accès WiFi, WS2812B, modèle façon Pixel Bar.
