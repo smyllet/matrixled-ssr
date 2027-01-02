@@ -31,5 +31,12 @@ signale.
 ## Conséquences
 
 - La carte doit connaître sa dalle avant toute connexion ([ADR-0037](0037-configuration-declaree-au-dashboard.md)).
-- Le tableau des codes et la durée exacte restent à spécifier avec l'implémentation.
+- [ADR-0001](0001-streaming-de-frames.md) reste en vigueur, sauf deux phrases : le device affiche désormais quelque chose sans
+  renderer, et embarque le dessin de ces codes.
+- **La dalle noire l'emporte** : sur un ordinateur, aucun code ne s'affiche ([ADR-0035](0035-dalle-noire-sur-un-ordinateur.md)).
+- **Un appel réseau bloquant retarde le code.** La négociation TLS avec un renderer muet peut durer 120 s, pendant lesquelles
+  l'image reste figée ([HARDWARE.md](../HARDWARE.md#tls)). Cette limite disparaît quand ces appels quittent la boucle
+  principale ([#132](https://github.com/smyllet/matrixled-ssr/issues/132)).
+- Le tableau des codes, la durée exacte, et ce que montrent un démarrage normal et un refus de la plateforme ou du renderer
+  restent à spécifier avec l'implémentation.
 - Une dalle qui n'est pas pilotée correctement n'affiche pas son code : le journal série reste nécessaire.

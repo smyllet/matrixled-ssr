@@ -9,7 +9,7 @@
 - Matériel testé : MatrixPortal S3 et une dalle HUB75 64×32 au pas de 3 mm (192 × 96 mm).
 - Le firmware est figé sur cette carte et cette taille. WiFi, adresse de la plateforme et token sont compilés.
 - Le device n'envoie encore rien après l'authentification, et aucun message du protocole ne transporte une interaction.
-- Le boîtier (#119) a sa façade imprimée : grille noire et couche diffusante. Le fond, le support et les ouvertures
+- Le boîtier (#119) a sa façade imprimée : grille noire et couche diffusante. Le dos, la pose et les ouvertures
   restent à dessiner.
 - Issues liées : #10, #39, #41, #42, #111, #118, #121.
 
@@ -28,7 +28,7 @@ Les deux emploient des **LED adressables WS2812B**, que [ADR-0005](adr/0005-hub7
 | Points faibles | Façade tenue par friction, trop lâche sur certaines imprimantes ; logement trop petit pour une carte de développement ; composants tenus au ruban adhésif ; basse résolution | Matrice à faire fabriquer, donc difficile à reproduire ; dissipateurs nécessaires ; aucun avis d'un autre constructeur trouvé ; licence non commerciale |
 
 À reprendre : façade amovible sans outil mais avec de vrais clips, place pour plusieurs cartes, gros encodeur accessible,
-fond vissé.
+dos vissé.
 
 **Limite des WS2812B (calculée)** : une LED prend 30 µs sur le fil de données. 16×16 tient 130 images par seconde, 80×16 sur
 un seul fil 26, et 64×32 16. Il faut plusieurs fils en parallèle au-delà.
@@ -46,6 +46,8 @@ un seul fil 26, et 64×32 16. Il faut plusieurs fils en parallèle au-delà.
   cartes peuvent donc demander un second pilote.
 - **Rafraîchissement** : 157 Hz mesurés en 64×32 à 5 bits. Estimé, non mesuré : moitié en 128×32 ou 64×64, quart (environ
   40 Hz) en 128×64, ce qui scintillerait.
+- **Une image complète en 128×64 ne passe pas** : elle pèse 24 585 octets, et la bibliothèque WebSocket refuse un message de plus
+  de 15 Ko ([HARDWARE.md](HARDWARE.md)). En 64×64 et 128×32, elle en pèse 12 297.
 - **Autres cartes ESP32-S3 pour HUB75** : Waveshare ESP32-S3-RGB-Matrix, Seengreat, Huidu HD-WF2, Apollo M-1. Trinity et
   Tidbyt ont un ESP32 d'origine, la HD-WF1 un ESP32-S2.
 - **Projets comparables** : WLED, Tronbyt et Pixelix publient un binaire par carte ; WLED règle la taille à l'exécution ;
@@ -70,7 +72,8 @@ Cible à long terme, sauf mention contraire.
    dashboard par le réseau.
 7. **Cartes** : une liste courte d'ESP32-S3, la MatrixPortal S3 et une ou deux autres. Une carte n'est annoncée compatible
    qu'après un essai réel.
-8. **Surface** : jusqu'à 64×64 et 128×32. Le 128×64 attend une mesure ou une autre carte.
+8. **Surface** : jusqu'à 64×64 et 128×32. Le 128×64 demande de lever la limite de taille des messages,
+   puis une mesure du rafraîchissement ou une autre carte.
 9. **Composants optionnels à prévoir** : capteur de luminosité et son. Température et présence ne sont pas retenues.
 10. **Erreurs** : des pixels de couleur dessinés par la carte, sans texte, pour tenir même sur 8×8. C'est une exception à la
     règle « aucune logique d'affichage dans le device » ([ADR-0036](adr/0036-erreurs-en-pixels.md)).
@@ -99,7 +102,8 @@ Cible à long terme, sauf mention contraire.
     Façade échangeable, dos commun aux poses murale et pied.
 23. **Contrat d'un firmware personnel** : obligatoires, le protocole (connexion, authentification, trames), la luminosité et la
     cadence demandées, une reconnexion espacée et un token jamais affiché. Recommandés : codes d'erreur et état périodique.
-    Optionnels : commandes, son, capteur, mises à jour. L'appareil annonce ses capacités, le dashboard masque le reste.
+    Optionnels : commandes, son, capteur, mises à jour. L'appareil annonce les options qu'il gère, le dashboard masque
+    les autres.
 24. **Principe** : le moins de logique possible dans la carte. Une fonction n'y va que si elle doit marcher sans serveur ou si
     le réseau la rendrait mauvaise.
 25. **Orientation** : réglée dans le dashboard, pour sortir le câble du bon côté. Pas de détection automatique.

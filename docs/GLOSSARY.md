@@ -54,7 +54,7 @@ forment un device.
 **Boîtier** — L'enveloppe imprimée d'un device. Sa **façade** couvre les LED, son **dos** reçoit une **pose** : pied ou
 fixation murale.
 
-**Commande** — Un organe physique qu'on actionne sur un device : encodeur ou bouton. Le device envoie l'événement, le
+**Commande physique** — Un organe physique qu'on actionne sur un device : encodeur ou bouton. Le device envoie l'événement, le
 serveur décide de l'effet ([ADR-0038](adr/0038-commandes-physiques-interpretees-par-le-serveur.md)). À ne pas confondre avec
 le **plan de contrôle**.
 

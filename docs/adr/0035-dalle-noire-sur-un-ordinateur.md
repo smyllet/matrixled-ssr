@@ -35,6 +35,10 @@ ordinateur débranché, alors que son port alimente encore la carte.
 
 - **C'est une sécurité en cas d'oubli, pas une protection.** Elle n'agit ni pendant un flash, ni en mode bootloader, ni si
   l'ordinateur est éteint ou le câble sans fils de données : la carte le prend alors pour un chargeur.
+- **Un chargeur ne s'annonce pas** : la carte conclut à un chargeur après un délai sans réponse. Un ordinateur plus lent à
+  répondre voit la dalle s'allumer, puis s'éteindre. Un ordinateur qui refuse le périphérique peut ne jamais être détecté.
+- **La carte doit avoir un port USB relié à l'ESP32-S3**, comme la MatrixPortal S3. Derrière un convertisseur USB-série, elle ne
+  voit pas l'ordinateur : une telle carte n'a pas cette sécurité.
 - **À mesurer** : le courant d'une dalle noire, puis pendant un flash. D'ici là, débrancher la dalle avant de relier la carte à
   un ordinateur. Si la mesure dépasse ce que fournit un port, cette consigne reste.
 - Le démarrage montre une dalle noire le temps de la détection.
