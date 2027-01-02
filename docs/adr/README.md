@@ -53,3 +53,7 @@ rouvre en refaisant toute l'analyse.
 | [0032](0032-deux-domaines-derriere-un-traefik-existant.md) | En production, deux domaines derrière un Traefik existant | Accepté |
 | [0033](0033-images-publiees-par-la-ci.md) | Images de production construites et essayées par la CI, puis publiées sur GHCR | Accepté |
 | [0034](0034-une-version-par-composant.md) | Une version par composant, la dernière webapp essayée avec le dernier renderer | Accepté |
+| [0035](0035-dalle-noire-sur-un-ordinateur.md) | La dalle reste noire quand la carte est branchée à un ordinateur | Accepté |
+| [0036](0036-erreurs-en-pixels.md) | La carte affiche elle-même ses erreurs, en pixels de couleur | Accepté |
+| [0037](0037-configuration-declaree-au-dashboard.md) | Le matériel se déclare dans le dashboard, la carte en garde une copie | Accepté |
+| [0038](0038-commandes-physiques-interpretees-par-le-serveur.md) | Le device envoie les commandes brutes, le serveur décide de leur effet | Accepté |

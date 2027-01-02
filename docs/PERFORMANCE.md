@@ -104,6 +104,11 @@ Répartition **cible** sur les deux cœurs de l'ESP32-S3 :
 Isoler le rafraîchissement sur son propre cœur, à haute priorité, évite qu'une rafale réseau ne provoque un
 scintillement visible.
 
+**État actuel, lu dans le code** : la séparation existe en grande partie, dans l'autre sens. Le framework place le WiFi et la
+pile réseau sur le cœur 0. Le programme tourne sur le cœur 1, où une interruption rafraîchit la dalle. La cible ci-dessus reste à
+confirmer par une mesure pendant une rafale réseau : si l'affichage tient, c'est elle qui sera corrigée
+([#41](https://github.com/smyllet/matrixled-ssr/issues/41)).
+
 ### Réglages associés
 
 | Réglage | Effet attendu |

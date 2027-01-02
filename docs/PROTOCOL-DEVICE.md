@@ -17,7 +17,8 @@ sans autre référence — par un firmware ESP32 comme par une page web ([SIMULA
 2. **Little-endian pour toutes les valeurs multi-octets**, sans exception. C'est l'ordre natif de l'ESP32 et du
    x86 : un `memcpy` suffit des deux côtés.
 3. **Taille déductible du header.** Aucun message n'exige de scanner son contenu pour connaître sa longueur.
-4. **Le device ne décide rien.** Il reçoit, décode, écrit. Aucune logique d'affichage embarquée.
+4. **Le device ne décide rien.** Il reçoit, décode, écrit. Aucune logique d'affichage embarquée, sauf ses codes d'erreur
+   quand le renderer manque ([ADR-0036](adr/0036-erreurs-en-pixels.md), pas encore implémenté).
 
 ### Notation
 

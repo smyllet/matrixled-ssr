@@ -1,8 +1,8 @@
 # Direction du matériel et du firmware
 
-> **Document de travail, en cours.** Il consigne une exploration : où va le matériel, puis ce qui entre dans une première
-> version. Rien n'y fait autorité tant que ce n'est pas dans la section [Décisions](#décisions). À la fin, les décisions
-> partent dans [HARDWARE.md](HARDWARE.md), [GLOSSARY.md](GLOSSARY.md), les [ADR](adr/) et les issues.
+> **Ce document donne une direction, pas une spec.** Il dit où vont le matériel et le firmware, et ce qui entre dans la première
+> version. Presque rien n'est encore implémenté. Une décision passe dans la spec concernée quand elle est développée, et les
+> plus structurantes ont un [ADR](adr/).
 
 ## Point de départ
 
@@ -73,7 +73,7 @@ Cible à long terme, sauf mention contraire.
 8. **Surface** : jusqu'à 64×64 et 128×32. Le 128×64 attend une mesure ou une autre carte.
 9. **Composants optionnels à prévoir** : capteur de luminosité et son. Température et présence ne sont pas retenues.
 10. **Erreurs** : des pixels de couleur dessinés par la carte, sans texte, pour tenir même sur 8×8. C'est une exception à la
-    règle « aucune logique d'affichage dans le device », à consigner dans un ADR.
+    règle « aucune logique d'affichage dans le device » ([ADR-0036](adr/0036-erreurs-en-pixels.md)).
 11. **Coupure** : l'image reste quelques secondes, puis le code d'erreur la remplace.
 12. **Matériel et firmware libres** : le chemin recommandé est le firmware du projet, flashé et configuré par l'app, mais il
     n'est pas obligatoire. Un firmware ou un montage personnel est accepté s'il respecte un contrat documenté.
@@ -107,6 +107,8 @@ Cible à long terme, sauf mention contraire.
 28. **Mode nuit** : possible plus tard, décidé par le serveur.
 29. **Première version** : pour le matériel de l'auteur (MatrixPortal S3, une dalle 64×32), fiable au quotidien et en boîtier.
     Les choix durables sont faits pour les makers, dont le parcours d'installation vient ensuite.
+30. **Pas d'interrupteur** : la dalle reste noire quand la carte est branchée à un ordinateur
+    ([ADR-0035](adr/0035-dalle-noire-sur-un-ordinateur.md)).
 
 ### Alimentation
 
@@ -116,6 +118,9 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 - Le HUSB238 (module Adafruit 5807, adresse 0x08) et l'AP33772S se lisent en I2C.
 - Aucun module tout-en-un avec négociation, sortie 5 V à 6 A ou plus et lecture I2C n'a été trouvé : il faut deux modules.
 - Calcul avec 90 % de rendement supposé : 6 A à 5 V demandent 33 W au chargeur ; un chargeur de 20 W donne environ 3,6 A.
+- **Une seule prise visible** : celle du module. Le port de la carte reste caché dans le boîtier, pour qu'on ne branche pas la
+  dalle par erreur sur un port inadapté. Avec la variante simple, seul l'[ADR-0035](adr/0035-dalle-noire-sur-un-ordinateur.md)
+  couvre ce cas.
 - À vérifier : comportement avec un chargeur qui n'offre que 5 V, courant continu réel et chauffe du convertisseur, alimentation
   de la carte sans conflit quand son propre port USB est branché pour le flash.
 
@@ -127,10 +132,13 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
   ([#42](https://github.com/smyllet/matrixled-ssr/issues/42)).
 - Limite de courant ([#121](https://github.com/smyllet/matrixled-ssr/issues/121)), sur l'USB-C de la carte.
 - Codes d'erreur en pixels, après quelques secondes d'image figée.
+- Dalle noire quand la carte est branchée à un ordinateur, et mesure du courant qu'elle tire alors.
+- Affichage mesuré pendant une rafale réseau, pour décider de la suite de
+  [#41](https://github.com/smyllet/matrixled-ssr/issues/41).
 - Cause des blocages de la dalle trouvée et corrigée.
 - Mire de test, fournie par le serveur comme une scène.
 - Orientation 0 ou 180°, appliquée par le serveur et réglée dans le dashboard.
-- Boîtier de la 64×32 : façade échangeable, dos vissé prêt à recevoir une autre pose, interrupteur, pied à inclinaison fixe.
+- Boîtier de la 64×32 : façade échangeable, dos vissé facile à rouvrir et prêt à recevoir une autre pose, pied à inclinaison fixe.
 - Réglages toujours compilés dans le firmware.
 
 **Version suivante** : configuration et flash par USB (#111), commandes physiques et leur équivalent dans le simulateur.

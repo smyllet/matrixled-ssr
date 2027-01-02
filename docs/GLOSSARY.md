@@ -48,6 +48,19 @@ géométrique.
 **Chaînage** — Le raccordement de plusieurs dalles pour former une surface plus grande. `chainLength` compte les
 dalles, pas les pixels.
 
+**Carte** — Le circuit qui pilote la dalle et exécute le firmware, par exemple le MatrixPortal S3. Une carte et ses dalles
+forment un device.
+
+**Boîtier** — L'enveloppe imprimée d'un device. Sa **façade** couvre les LED, son **dos** reçoit une **pose** : pied ou
+fixation murale.
+
+**Commande** — Un organe physique qu'on actionne sur un device : encodeur ou bouton. Le device envoie l'événement, le
+serveur décide de l'effet ([ADR-0038](adr/0038-commandes-physiques-interpretees-par-le-serveur.md)). À ne pas confondre avec
+le **plan de contrôle**.
+
+**Code d'erreur affiché** — Les pixels de couleur que la carte dessine elle-même quand aucune image ne lui parvient
+([ADR-0036](adr/0036-erreurs-en-pixels.md)). Distinct du `code` d'un message `ERROR`.
+
 **Protomatter** — La bibliothèque Adafruit qui pilote une dalle HUB75 depuis un ESP32-S3.
 
 ---

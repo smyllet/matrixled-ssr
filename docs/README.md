@@ -45,6 +45,7 @@
 | Document | Contenu |
 |----------|---------|
 | [HARDWARE.md](HARDWARE.md) | Matériel de référence, brochage, alimentation |
+| [HARDWARE-DIRECTION.md](HARDWARE-DIRECTION.md) | Où vont le matériel et le firmware, contenu de la première version |
 | [PERFORMANCE.md](PERFORMANCE.md) | Bande passante calculée, budgets, méthode de mesure |
 
 ## Repères
