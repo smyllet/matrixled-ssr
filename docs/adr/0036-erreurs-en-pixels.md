@@ -43,6 +43,6 @@ signale.
   principale ([#132](https://github.com/smyllet/matrixled-ssr/issues/132)).
 - La carte ne connaît pas son orientation : sur un device posé à l'envers, les positions s'inversent. Le dessin doit porter un
   repère qui dit où est le haut.
-- Le tableau des codes, le repère, la durée exacte, et ce que montrent un démarrage normal et un refus de la plateforme ou du renderer
-  restent à spécifier avec l'implémentation.
+- Le tableau des codes, le repère, la durée exacte, et ce que montrent un démarrage normal et un refus de la plateforme ou du
+  renderer restent à spécifier avec l'implémentation.
 - Une dalle qui n'est pas pilotée correctement n'affiche pas son code : le journal série reste nécessaire.
