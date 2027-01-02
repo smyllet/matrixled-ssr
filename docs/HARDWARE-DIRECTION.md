@@ -119,6 +119,21 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 - À vérifier : comportement avec un chargeur qui n'offre que 5 V, courant continu réel et chauffe du convertisseur, alimentation
   de la carte sans conflit quand son propre port USB est branché pour le flash.
 
-## Questions ouvertes
+## Première version
 
-Contenu exact de la première version.
+**Dedans**
+
+- Reconnexion fiable ([#39](https://github.com/smyllet/matrixled-ssr/issues/39)) et état de l'appareil remonté
+  ([#42](https://github.com/smyllet/matrixled-ssr/issues/42)).
+- Limite de courant ([#121](https://github.com/smyllet/matrixled-ssr/issues/121)), sur l'USB-C de la carte.
+- Codes d'erreur en pixels, après quelques secondes d'image figée.
+- Cause des blocages de la dalle trouvée et corrigée.
+- Mire de test, fournie par le serveur comme une scène.
+- Orientation 0 ou 180°, appliquée par le serveur et réglée dans le dashboard.
+- Boîtier de la 64×32 : façade échangeable, dos vissé prêt à recevoir une autre pose, interrupteur, pied à inclinaison fixe.
+- Réglages toujours compilés dans le firmware.
+
+**Version suivante** : configuration et flash par USB (#111), commandes physiques et leur équivalent dans le simulateur.
+
+**Plus tard** : mises à jour par WiFi (#118), plusieurs dalles, autres cartes, brochage personnalisé, négociation USB-C, son,
+capteur de luminosité, portrait, pose murale, pied réglable, mode nuit, point d'accès WiFi, WS2812B, modèle façon Pixel Bar.
