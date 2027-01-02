@@ -65,6 +65,7 @@ Commencer par le [glossaire](docs/GLOSSARY.md) puis l'[architecture](docs/ARCHIT
 | [SIMULATOR.md](docs/SIMULATOR.md) | Simulateur, implémentation de référence |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installer la plateforme sur un serveur, la mettre à jour, la sauvegarder |
 | [HARDWARE.md](docs/HARDWARE.md) | Matériel, brochage, alimentation |
+| [hardware/](hardware/README.md) | Boîtier à imprimer : échantillons de façade et façade complète |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | Bande passante, budgets, méthode de mesure |
 
 **Les décisions sont rediscutables.** Chaque ADR nomme l'alternative écartée et pourquoi, précisément pour

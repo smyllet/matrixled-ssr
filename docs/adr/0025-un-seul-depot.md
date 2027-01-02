@@ -21,6 +21,7 @@ qu'elles s'accordent, et un désaccord sur un offset ou un signe ne se voit qu'�
 | `webapp/` | API, dashboard et simulateur, en TypeScript |
 | `renderer/` | Renderer, en Go |
 | `firmware/` | Firmware, projet PlatformIO |
+| `hardware/` | Boîtier à imprimer, scripts CadQuery |
 | `protocol/vectors/` | Vecteurs de test du protocole device, communs aux trois implémentations |
 
 **Chaque composant garde son outillage natif** — pnpm, `go`, PlatformIO — et a son propre job de CI. Il n'y a pas

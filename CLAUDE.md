@@ -45,6 +45,7 @@ the issue it points at. An entry that stays after the problem is gone is worse t
 **There is no `package.json` at the repository root.** Each component has its own folder and its native tooling
 ([ADR-0025](docs/adr/0025-un-seul-depot.md)): `webapp/` is a pnpm + Turbo workspace, `renderer/` a Go module, `firmware/` a
 PlatformIO project.
+`hardware/` holds the 3D-printed parts of the enclosure, as CadQuery scripts run with `uv run`; see `hardware/README.md`.
 `protocol/vectors/` holds the test vectors of the device protocol, shared by every implementation.
 `protocol/control/` holds an example of each control-plane message, read by the tests of the backend and the renderer.
 
