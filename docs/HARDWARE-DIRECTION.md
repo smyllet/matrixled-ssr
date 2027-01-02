@@ -88,6 +88,14 @@ Cible à long terme, sauf mention contraire.
 17. **Luminosité automatique** : la carte ajuste seule, entre un minimum et un maximum réglés dans le dashboard, et remonte sa
     mesure. La limite de courant l'emporte toujours.
 18. **Alimentation** : deux variantes, décrites ci-dessous. La seconde n'est conseillée qu'après un essai au banc.
+19. **Installation** : par USB depuis le dashboard, qui flashe le firmware puis écrit la configuration. Un point d'accès WiFi
+    sur la carte viendra plus tard, pour changer de réseau depuis un téléphone. Reprend #111.
+20. **Mises à jour** : par WiFi, lancées d'un clic dans le dashboard, avec signature vérifiée et retour à la version
+    précédente en cas d'échec. Reprend #118.
+21. **Commandes hors ligne** : sans effet et jamais mises en attente. Seul un appui long reste local, pour ouvrir la
+    reconfiguration.
+22. **Boîtier** : scripts paramétriques (dalle, carte) et fichiers prêts à imprimer pour les seules combinaisons essayées.
+    Façade échangeable, dos commun aux poses murale et pied.
 
 ### Alimentation
 
@@ -102,5 +110,4 @@ d'un convertisseur vers 5 V. La carte lit en I2C ce que le chargeur propose et b
 
 ## Questions ouvertes
 
-Installation, mises à jour, commandes hors ligne, boîtier, contenu du contrat pour un firmware personnel, puis contenu de la
-première version.
+Contenu du contrat pour un firmware personnel, puis contenu de la première version.
